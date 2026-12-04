@@ -324,7 +324,8 @@ input[disabled]{background:#f1f3f6;color:#8a93a3}
   <section class="card" id="card-v11">
     <h2>วยส.๑๑ · ฉลากปิดภาชนะยาเสพติดของกลาง</h2>
     <div class="hint" style="margin-bottom:8px">ดึงจากข้อมูลด้านบนอัตโนมัติ: สังกัด (ส่วนราชการ) · เลขคดี · เลขยึดทรัพย์ · ชื่อผู้ต้องหา ·
-      ผู้กล่าวหา (เป็นเจ้าพนักงานผู้จับ/ผู้ยึด) · พนักงานสอบสวน — ฉลากมีแผ่นเดียว ถ้ามียาเสพติดหลายรายการจะแยกเป็นข้อ ๙.๑ ๙.๒ … และ ๑๐.๑ ๑๐.๒ …
+      ผู้กล่าวหา (เป็นเจ้าพนักงานผู้จับ/ผู้ยึด) · พนักงานสอบสวน · รายการยาเสพติด (ข้อ ๙ ด้านบน: ข้อความตั้งแต่คำว่า “จำนวน / น้ำหนัก / ปริมาณ”
+      ไปอยู่ข้อ ๑๐ ของฉลาก ส่วนที่อยู่ก่อนหน้าไปอยู่ข้อ ๙) — ฉลากมีแผ่นเดียว ถ้ามียาเสพติดหลายรายการจะแยกเป็นข้อ ๙.๑ ๙.๒ … และ ๑๐.๑ ๑๐.๒ …
       ส่วนช่องลายมือชื่อเว้นไว้ลงชื่อจริง</div>
     <div class="field">
       <label for="f-v11size">ขนาดกระดาษ</label>
@@ -336,7 +337,6 @@ input[disabled]{background:#f1f3f6;color:#8a93a3}
       <div class="grid3" data-date="v11Date" data-blank="1"></div>
       <div class="hint">ช่องที่ไม่เลือกจะเว้นที่ว่างไว้เขียนเอง</div>
     </div>
-    <div id="v11drugs"></div>
     <div class="adder"><button class="btn line small" type="button" id="showV11">ดูตัวอย่าง วยส.๑๑</button></div>
   </section>
 
@@ -428,7 +428,7 @@ function defaultState() {
     facts: '', foundAt: '', drugs: [''], purpose: '',
     courier: { rank: '', name: '', pos: '', id: '' },
     signer: { name: '', pos: '' }, contactPhone: '',
-    v11: { size: 'A4', look: [], qty: [] },     // วยส.๑๑: ขนาดกระดาษ + ข้อความแก้เองต่อรายการ
+    v11: { size: 'A4' },                         // วยส.๑๑: ขนาดกระดาษ (ข้อ ๙/๑๐ ดึงจากรายการยาเสพติดของ วยส.๑๒ เสมอ)
     v11Date: { d: '', m: '', y: '' },            // วยส.๑๑ ข้อ ๑ วันที่ (ผู้ใช้เลือกเอง)
     view: 'v12',                                // เอกสารที่แสดง/พิมพ์/ดาวน์โหลด
     thaiDigits: true
@@ -562,24 +562,6 @@ function renderDrugs() {
     </div>`).join('');
 }
 
-// วยส.๑๑: ช่องแก้ "ลักษณะ" (ข้อ ๙) และ "จำนวน" (ข้อ ๑๐) ของยาเสพติดแต่ละรายการ เว้นว่าง = แยกจากข้อความข้อ ๙ อัตโนมัติ
-function renderV11Drugs() {
-  const N = v => (state.thaiDigits ? thai(v) : String(v ?? ''));
-  const many = state.drugs.length > 1;
-  $('#v11drugs').innerHTML = state.drugs.map((d, i) => {
-    const auto = splitDrug(N(d));
-    const sub = many ? '.' + thai(i + 1) : '';
-    return `
-    <div class="subcard">
-      <div class="sub-head"><span>ยาเสพติดรายการ ๙.${thai(i + 1)}</span></div>
-      <div class="field"><label>ข้อ ๙${sub} ลักษณะยาเสพติด</label>
-        <input type="text" data-k="v11.look.${i}" placeholder="${esc(auto.look ? 'อัตโนมัติ: ' + auto.look : 'เว้นว่าง')}"></div>
-      <div class="field"><label>ข้อ ๑๐${sub} จำนวนยาเสพติด</label>
-        <input type="text" data-k="v11.qty.${i}" placeholder="${esc(auto.qty ? 'อัตโนมัติ: ' + auto.qty : 'เว้นว่าง')}"></div>
-    </div>`;
-  }).join('') + `<div class="hint" style="margin:-4px 0 10px">ช่องที่เว้นว่างจะใช้ข้อความจากข้อ ๙ โดยแยกส่วนตั้งแต่คำว่า “จำนวน / น้ำหนัก / ปริมาณ” ไปไว้ข้อ ๑๐</div>`;
-  for (const el of $$('#v11drugs [data-k]')) el.value = getPath(el.dataset.k) ?? '';
-}
 // แสดงขนาดตัวอักษรที่ระบบเลือกให้ หรือเตือนเมื่อข้อมูลยาวเกินกระดาษแผ่นเดียว
 function updateV11Info(geo) {
   const el = $('#v11info');
@@ -606,7 +588,7 @@ function syncForm() {
     else if (!el.dataset.k.match(/\.d$/)) el.value = v ?? '';
   }
   refreshDays('docDate'); refreshDays('incDate'); refreshDays('v11Date');
-  renderSuspects(); renderAccusers(); renderDrugs(); renderV11Drugs(); updateEcho();
+  renderSuspects(); renderAccusers(); renderDrugs(); updateEcho();
   $$('.docsw button').forEach(b => b.classList.toggle('on', b.dataset.view === state.view));
 }
 const invFull = () => joinName(state.inv.rank, state.inv.name);
@@ -632,10 +614,9 @@ function onField(e) {
     }
     if (/^(docDate|incDate|v11Date)\.(m|y)$/.test(k)) refreshDays(k.split('.')[0]);
     if (k.startsWith('inv.')) updateEcho();
-    if (k === 'thaiDigits') renderV11Drugs();
   } else if (el.dataset.list) {
     const list = el.dataset.list, i = +el.dataset.i, f = el.dataset.f;
-    if (list === 'drugs') { state.drugs[i] = el.value; renderV11Drugs(); }
+    if (list === 'drugs') state.drugs[i] = el.value;
     else state[list][i][f] = el.value;
     if (list === 'suspects' && f === 'idType') {
       renderSuspects();
@@ -655,9 +636,6 @@ function bindUI() {
     const b = e.target.closest('[data-del]');
     if (!b) return;
     state[b.dataset.del].splice(+b.dataset.i, 1);
-    if (b.dataset.del === 'drugs') {             // ข้อความแก้เองของ วยส.๑๑ ต้องเลื่อนตามรายการที่ลบ
-      state.v11.look.splice(+b.dataset.i, 1); state.v11.qty.splice(+b.dataset.i, 1); renderV11Drugs();
-    }
     ({ suspects: renderSuspects, accusers: renderAccusers, drugs: renderDrugs })[b.dataset.del]();
     saveState(); scheduleRender();
   });
@@ -668,7 +646,7 @@ function bindUI() {
   };
   $('#addAccuser').onclick = () => { state.accusers.push(newAccuser()); renderAccusers(); saveState(); scheduleRender(); };
   $('#addDrug').onclick = () => {
-    state.drugs.push(''); renderDrugs(); renderV11Drugs(); saveState(); scheduleRender();
+    state.drugs.push(''); renderDrugs(); saveState(); scheduleRender();
     $(`[data-list="drugs"][data-i="${state.drugs.length - 1}"]`).focus();
   };
   $('#copyInv').onclick = () => {
@@ -852,9 +830,11 @@ function buildDoc(s) {
 // แยกข้อความรายการยาเสพติดเป็น ลักษณะ (ก่อนคำว่า จำนวน/น้ำหนัก/ปริมาณ) และ จำนวน (ตั้งแต่คำนั้น)
 function splitDrug(t) {
   t = String(t || '').replace(/\s+/g, ' ').trim();
-  const m = t.match(/^(.*?)\s*(จำนวน|น้ำหนัก|ปริมาณ)\s*(.*)$/);
+  // คำว่า "จำนวน" ตัดออก (ข้อ ๑๐ ของฉลากคือ "จำนวนยาเสพติด") ส่วน น้ำหนัก/ปริมาณ คงไว้พร้อมเว้นวรรคตามที่พิมพ์มา
+  // เช่น "น้ำหนักรวมซอง 1 กรัม" ไม่กลายเป็น "น้ำหนัก รวมซอง"
+  const m = t.match(/^(.*?)\s*(จำนวน|น้ำหนัก|ปริมาณ)(\s*)(.*)$/);
   if (!m || !m[1]) return { look: t, qty: '' };
-  return { look: m[1].trim(), qty: ((m[2] === 'จำนวน' ? '' : m[2] + ' ') + m[3]).trim() };
+  return { look: m[1].trim(), qty: (m[2] === 'จำนวน' ? m[4] : m[2] + m[3] + m[4]).trim() };
 }
 
 // ขนาดกระดาษ วยส.๑๑ — W/H = มม. (W > H = แนวนอน), ขอบ/หัวกระดาษ/แถว = ซม., font = ขนาดเริ่ม (ลดทีละ 1 pt จนพอดีแผ่นเดียว ต่ำสุด 14)
@@ -892,7 +872,6 @@ function buildV11(s) {
 // สร้างฉลากที่ขนาดตัวอักษร f แล้ววัดความสูงจริงในหน้าเว็บ (ซ่อนไว้) เพื่อตั้งความสูงแถวให้พอดีแผ่นเดียว
 function layoutV11(s, P, f) {
   const N = v => (s.thaiDigits ? thai(v) : String(v ?? ''));
-  const v = s.v11 || { look: [], qty: [] };
   const SZ = Math.round(f * 2), em = f * 20;                       // ขนาดเป็นครึ่งพอยต์ / ๑ em เป็น twip
   const r = (t, o) => R(t, Object.assign({ sz: SZ }, o));
   const W = twMm(P.W) - twCm(P.L) - twCm(P.R), pad = twCm(P.pad);
@@ -950,13 +929,8 @@ function layoutV11(s, P, f) {
   };
 
   const drugs = s.drugs.length ? s.drugs : [''];
-  const parts = drugs.map((d, i) => {
-    const auto = splitDrug(N(d));
-    return {
-      look: String(v.look[i] || '').trim() ? N(v.look[i].trim()) : auto.look,
-      qty: String(v.qty[i] || '').trim() ? N(v.qty[i].trim()) : auto.qty
-    };
-  });
+  // ข้อ ๙ ลักษณะ / ข้อ ๑๐ จำนวน: แยกจากรายการยาเสพติดของ วยส.๑๒ ตรงคำว่า จำนวน / น้ำหนัก / ปริมาณ (ไม่มีช่องแก้แยก ตามที่ผู้ใช้ขอ)
+  const parts = drugs.map(d => splitDrug(N(d)));
   const officers = s.accusers.map(a => joinName(a.prefix === '__custom' ? a.custom : a.prefix, a.name)).filter(Boolean).join(' และ ');
   const ITEMS = {
     1: dateCell,
