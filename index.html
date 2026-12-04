@@ -896,6 +896,14 @@ function layoutV11(s, P, f) {
   const CELL = { indL: lab, hang: lab - numPos, tabAt: lab, jc: 'left', sz: SZ };
   const inner = (two, right) => (two ? (right ? H2 : H1) : W) - 2 * pad;
   const P1 = (runs, o) => Object.assign({ type: 'p', runs: cleanRuns(runs) }, CELL, o);
+  // เลขข้อสองหลัก (๑๐. ๑๑. ๑๒.) กว้างจนชิดหัวข้อในแบบ A3/A4: ขยับเลขไปทางซ้ายให้ช่องว่างเท่าข้อเลขหลักเดียว
+  // (หัวข้อยังตรงแนวเดิม) — ขยับเฉพาะเมื่อเหลือช่องว่างไม่ถึง 0.2 em
+  const numW = no => runsWidthTw([r(no)]);
+  const gap1 = lab - numPos - numW('๙.');
+  const hangFor = no => {
+    const w = numW(no);
+    return lab - numPos - w >= Math.round(0.2 * em) ? lab - numPos : lab - Math.max(0, lab - w - gap1);
+  };
 
   // ผู้ใช้กำหนด: ฉลาก วยส.๑๑ ไม่มีจุดต่อกันเกิน ๓ จุด (ไม่มีเส้นจุดไข่ปลา) — ตัดจุดยาว ๆ ในข้อความที่กรอกมาด้วย
   // นับ "…" เป็น ๓ จุด; จุดที่ตัดออกแทนด้วยเว้นวรรค
@@ -903,11 +911,11 @@ function layoutV11(s, P, f) {
     .replace(/ {2,}/g, ' ').trim();
   // ช่องทั่วไป: เลขข้อ หัวข้อ ค่า (ช่องลายมือชื่อเว้นว่างที่เหลือของช่องไว้ลงชื่อ)
   const cell = (no, label, value, two, right) => ({ paras: [
-    P1([r(no), TAB, r(label + ' '), r(noDots(value))])] });
+    P1([r(no), TAB, r(label + ' '), r(noDots(value))], { hang: hangFor(no) })] });
   // ข้อ ๙ / ๑๐: ยาเสพติดหลายรายการ → ข้อย่อย ๙.๑ ๙.๒ … บรรทัดละรายการ
   const listCell = (no, label, values, two, right) => {
     if (values.length <= 1) return cell(no, label, values[0] || '', two, right);
-    const paras = [P1([r(no), TAB, r(label)])];
+    const paras = [P1([r(no), TAB, r(label)], { hang: hangFor(no) })];
     values.forEach((val, i) => paras.push(P1([r(no + thai(i + 1)), TAB, r(noDots(val))],
       { indL: lab + subW, hang: subW, tabAt: lab + subW })));
     return { paras };
