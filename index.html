@@ -627,6 +627,19 @@ function cleanRuns(runs) {             // กันช่องว่างซ�
 }
 const lines = s => String(s || '').replace(/\r/g, '').replace(/\t/g, ' ').split('\n');
 
+// ความกว้างข้อความเป็น twip (1 px = 15 twip) ใช้วางจุดแท็บให้ตรงกันทั้งบนจอและใน Word
+const TAB_W = 720;                                     // ๑ แท็บ = ๑.๒๗ ซม. (ค่ามาตรฐานของ Word)
+const measureCtx = document.createElement('canvas').getContext('2d');
+function runsWidthTw(runs) {
+  let px = 0;
+  for (const r of runs) {
+    if (r.tab) continue;
+    measureCtx.font = `${r.b ? 'bold ' : ''}${(r.sz || 32) / 2}pt "TH Sarabun New"`;
+    px += measureCtx.measureText(r.t).width;
+  }
+  return Math.ceil(px * 15);
+}
+
 function buildDoc(s) {
   const N = v => (s.thaiDigits ? thai(v) : String(v ?? ''));
   const out = [];
@@ -658,9 +671,11 @@ function buildDoc(s) {
   });
   P(r1, ITEM);
 
-  // ๒. วันที่เกิดเหตุ  ๓. สถานที่เกิดเหตุ (บรรทัดเดียวกันตามต้นแบบ)
+  // ๒. วันที่เกิดเหตุ  ๓. สถานที่เกิดเหตุ (บรรทัดเดียวกัน ข้อ ๓ ห่างจากวันที่ ๑ แท็บ)
   const pl = lines(s.place);
-  P([B('๒. วันที่เกิดเหตุ'), R(' ' + N(thaiDate(s.incDate))), TAB, B('๓. สถานที่เกิดเหตุ'), R(' ' + N(pl[0]))], Object.assign({ tabAt: 4536 }, ITEM));
+  const r2 = cleanRuns([B('๒. วันที่เกิดเหตุ'), R(' ' + N(thaiDate(s.incDate)))]);
+  const tab3 = (ITEM.indL - ITEM.hang) + runsWidthTw(r2) + TAB_W;
+  P([...r2, TAB, B('๓. สถานที่เกิดเหตุ'), R(' ' + N(pl[0]))], Object.assign({}, ITEM, { tabAt: tab3 }));
   for (const l of pl.slice(1)) P([R(N(l))], { indL: ITEM.indL });
 
   // ๔. ผู้กล่าวหา
