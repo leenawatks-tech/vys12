@@ -327,7 +327,7 @@ input[disabled]{background:#f1f3f6;color:#8a93a3}
     <div class="field">
       <span class="lbl">ข้อ ๑ วันที่ในฉลาก</span>
       <div class="grid3" data-date="v11Date" data-blank="1"></div>
-      <div class="hint">ช่องที่ไม่เลือกจะเว้นเป็นเส้นจุดไว้เขียนเอง</div>
+      <div class="hint">ช่องที่ไม่เลือกจะเว้นที่ว่างไว้เขียนเอง</div>
     </div>
     <div id="v11drugs"></div>
     <div class="adder"><button class="btn line small" type="button" id="showV11">ดูตัวอย่าง วยส.๑๑</button></div>
@@ -897,41 +897,39 @@ function layoutV11(s, P, f) {
   const inner = (two, right) => (two ? (right ? H2 : H1) : W) - 2 * pad;
   const P1 = (runs, o) => Object.assign({ type: 'p', runs: cleanRuns(runs) }, CELL, o);
 
-  // ช่องทั่วไป: เลขข้อ หัวข้อ ค่า ........ (จุดถึงสุดช่อง)
-  // จุดนำเป็นออบเจ็กต์ใหม่ทุกครั้ง เพราะอาจถูกตั้ง wrap (ขึ้นบรรทัดใหม่) ทีละช่องหลังวัดขนาด
-  const lead = () => ({ lead: true });
+  // ผู้ใช้กำหนด: ฉลาก วยส.๑๑ ไม่มีจุดต่อกันเกิน ๓ จุด (ไม่มีเส้นจุดไข่ปลา) — ตัดจุดยาว ๆ ในข้อความที่กรอกมาด้วย
+  // นับ "…" เป็น ๓ จุด; จุดที่ตัดออกแทนด้วยเว้นวรรค
+  const noDots = t => String(t || '').replace(/[.…]+/g, m => (m.length + 2 * (m.match(/…/g) || []).length > 3 ? ' ' : m))
+    .replace(/ {2,}/g, ' ').trim();
+  // ช่องทั่วไป: เลขข้อ หัวข้อ ค่า (ช่องลายมือชื่อเว้นว่างที่เหลือของช่องไว้ลงชื่อ)
   const cell = (no, label, value, two, right) => ({ paras: [
-    P1([r(no), TAB, r(label + ' '), r(value ? value + ' ' : ''), lead()], { leadAt: inner(two, right) })] });
+    P1([r(no), TAB, r(label + ' '), r(noDots(value))])] });
   // ข้อ ๙ / ๑๐: ยาเสพติดหลายรายการ → ข้อย่อย ๙.๑ ๙.๒ … บรรทัดละรายการ
   const listCell = (no, label, values, two, right) => {
     if (values.length <= 1) return cell(no, label, values[0] || '', two, right);
     const paras = [P1([r(no), TAB, r(label)])];
-    values.forEach((val, i) => paras.push(P1([r(no + thai(i + 1)), TAB, r(val ? val + ' ' : ''), lead()],
-      { indL: lab + subW, hang: subW, tabAt: lab + subW, leadAt: inner(two, right) })));
+    values.forEach((val, i) => paras.push(P1([r(no + thai(i + 1)), TAB, r(noDots(val))],
+      { indL: lab + subW, hang: subW, tabAt: lab + subW })));
     return { paras };
   };
-  // ข้อ ๑ วันที่ ...... เดือน ...... พ.ศ. ...... (ค่าอยู่กลางเส้นจุด กว้างตามต้นแบบ ย่อได้ถ้าช่องแคบ)
+  // ข้อ ๑ วันที่ … เดือน … พ.ศ. … — ส่วนที่เลือกแล้วพิมพ์เป็นข้อความต่อกัน ส่วนที่ไม่เลือกเว้นที่ว่าง (ไม่มีจุด)
+  // กว้างตามต้นแบบไว้เขียนด้วยมือ ย่อได้ถ้าช่องแคบ
   const dateCell = (two, right) => {
-    // ผู้ใช้เลือก วัน/เดือน/ปี เองในฟอร์ม วยส.๑๑ — ช่องที่ไม่เลือกเว้นเป็นเส้นจุดไว้เขียนด้วยมือ
     const dt = s.v11Date || {};
     const vals = [dt.d ? N(dt.d) : '', dt.m ? MONTHS[dt.m - 1] : '', dt.y ? N(dt.y) : ''];
     const texts = ['วันที่ ', ' เดือน ', ' พ.ศ. '];
     const k = f / 16;
-    const room = inner(two, right) - lab - texts.reduce((a, t) => a + runsWidthTw([r(t)]), 0) - 30;
-    const tws = vals.map(x => runsWidthTw([r(x)]));
-    const sumT = tws.reduce((a, b) => a + b, 0);
-    // จุดขั้นต่ำสองข้างค่า: ปกติ ~¼ em ถ้าช่องแคบให้ลดลงจนอยู่บรรทัดเดียว (ถ้าแท็บเลยขอบ Word จะขึ้นบรรทัดใหม่แบบผิดตำแหน่ง)
-    let padMin = Math.round(240 * k);
-    if (sumT + 3 * padMin > room) padMin = Math.max(0, Math.floor((room - sumT) / 3));
-    const mins = tws.map(w => w + padMin);
-    let ws = [839, 1741, 879].map((w, i) => Math.max(Math.round(w * k), mins[i]));
-    const sum = ws.reduce((a, b) => a + b, 0), sumMin = mins.reduce((a, b) => a + b, 0);
-    if (sum > room) ws = ws.map((w, i) => Math.floor(mins[i] + (w - mins[i]) * Math.max(0, room - sumMin) / Math.max(1, sum - sumMin)));
+    const tws = vals.map(x => (x ? runsWidthTw([r(x)]) : 0));
+    const room = inner(two, right) - lab - texts.reduce((a, t) => a + runsWidthTw([r(t)]), 0) - tws.reduce((a, b) => a + b, 0) - 30;
+    let ws = [839, 1741, 879].map((w, i) => (vals[i] ? 0 : Math.round(w * k)));
+    const sum = ws.reduce((a, b) => a + b, 0);
+    if (sum > room) ws = ws.map(w => Math.floor(w * Math.max(0, room) / sum));
     const runs = [r('๑.'), TAB];
     let x = lab;
     texts.forEach((t, i) => {
       runs.push(r(t)); x += runsWidthTw([r(t)]);
-      runs.push({ t: vals[i], sz: SZ, blank: ws[i], c: x + Math.round(ws[i] / 2), e: x + ws[i] }); x += ws[i];
+      if (vals[i]) { runs.push(r(vals[i])); x += tws[i]; }
+      else { runs.push({ t: '', sz: SZ, blank: ws[i], c: x + Math.round(ws[i] / 2), e: x + ws[i], nodot: true }); x += ws[i]; }
     });
     return { paras: [Object.assign({ type: 'p', runs }, CELL)] };
   };
@@ -954,8 +952,8 @@ function layoutV11(s, P, f) {
     6: (t, rt) => cell('๖.', 'ลายมือชื่อผู้ต้องหา', '', t, rt),
     7: (t, rt) => cell('๗.', 'ชื่อเจ้าพนักงานผู้จับหรือผู้ยึด', officers, t, rt),
     8: (t, rt) => cell('๘.', 'ลายมือชื่อเจ้าพนักงานผู้จับหรือผู้ยึด', '', t, rt),
-    9: (t, rt) => listCell('๙.', 'ลักษณะยาเสพติด (ระบุ เช่น ผง ก้อน เม็ด สี ฯลฯ)', parts.map(p => p.look), t, rt),
-    10: (t, rt) => listCell('๑๐.', 'จำนวนยาเสพติด (ระบุ เช่น ปริมาณ จำนวน น้ำหนัก ฯลฯ)', parts.map(p => p.qty), t, rt),
+    9: (t, rt) => listCell('๙.', 'ลักษณะยาเสพติด (ระบุ เช่น ผง ก้อน เม็ด สี ฯลฯ) เป็น', parts.map(p => p.look), t, rt),
+    10: (t, rt) => listCell('๑๐.', 'จำนวนยาเสพติด (ระบุ เช่น ปริมาณ จำนวน น้ำหนัก ฯลฯ) เป็น', parts.map(p => p.qty), t, rt),
     11: (t, rt) => cell('๑๑.', 'ชื่อพนักงานสอบสวน', joinName(s.inv.rank, s.inv.name), t, rt),
     12: (t, rt) => cell('๑๒.', 'ลายมือชื่อพนักงานสอบสวน', '', t, rt)
   };
@@ -1042,7 +1040,8 @@ function paraEl(bl) {
     }
     if (r.blank) {                               // ช่องจุดกว้างคงที่ ค่าอยู่กลางช่อง (ตรงกับแท็บกึ่งกลางใน Word)
       const k = document.createElement('span'); k.className = 'blank'; k.style.width = tw(r.blank);
-      k.innerHTML = `<span class="f">${DOTS}</span><span class="v">${esc(r.t)}</span><span class="f">${DOTS}</span>`;
+      const fill = r.nodot ? '' : DOTS;           // nodot = เว้นที่ว่างเปล่า ๆ (ฉลาก วยส.๑๑ ไม่ใช้จุด)
+      k.innerHTML = `<span class="f">${fill}</span><span class="v">${esc(r.t)}</span><span class="f">${fill}</span>`;
       target.append(k); continue;
     }
     const sp = document.createElement('span');
@@ -1234,7 +1233,7 @@ function paraXml(bl, keepNext) {
   const tabs = [];
   if (bl.tabAt != null) tabs.push({ v: 'left', pos: bl.tabAt });
   for (const r of bl.runs) {
-    if (r.blank) tabs.push({ v: 'center', pos: r.c, dot: 1 }, { v: 'left', pos: r.e, dot: 1 });
+    if (r.blank) tabs.push({ v: 'center', pos: r.c, dot: !r.nodot }, { v: 'left', pos: r.e, dot: !r.nodot });
     if (r.lead) tabs.push({ v: 'right', pos: bl.leadAt, dot: 1 });
   }
   if (tabs.length) pp += '<w:tabs>' + tabs.sort((a, b) => a.pos - b.pos)
