@@ -326,11 +326,8 @@ input[disabled]{background:#f1f3f6;color:#8a93a3}
     </div>
     <div class="field">
       <span class="lbl">ข้อ ๑ วันที่ในฉลาก</span>
-      <div class="seg">
-        <label><input type="radio" name="v11date" value="doc" data-k="v11.date">ตามวันที่ของหนังสือ</label>
-        <label><input type="radio" name="v11date" value="inc" data-k="v11.date">ตามวันที่เกิดเหตุ</label>
-        <label><input type="radio" name="v11date" value="" data-k="v11.date">เว้นว่าง</label>
-      </div>
+      <div class="grid3" data-date="v11Date" data-blank="1"></div>
+      <div class="hint">ช่องที่ไม่เลือกจะเว้นเป็นเส้นจุดไว้เขียนเอง</div>
     </div>
     <div id="v11drugs"></div>
     <div class="adder"><button class="btn line small" type="button" id="showV11">ดูตัวอย่าง วยส.๑๑</button></div>
@@ -424,7 +421,8 @@ function defaultState() {
     facts: '', foundAt: '', drugs: [''], purpose: '',
     courier: { rank: '', name: '', pos: '', id: '' },
     signer: { name: '', pos: '' }, contactPhone: '',
-    v11: { size: 'A4', date: 'doc', look: [], qty: [] },   // วยส.๑๑: ขนาดกระดาษ แหล่งวันที่ + ข้อความแก้เองต่อรายการ
+    v11: { size: 'A4', look: [], qty: [] },     // วยส.๑๑: ขนาดกระดาษ + ข้อความแก้เองต่อรายการ
+    v11Date: { d: '', m: '', y: '' },            // วยส.๑๑ ข้อ ๑ วันที่ (ผู้ใช้เลือกเอง)
     view: 'v12',                                // เอกสารที่แสดง/พิมพ์/ดาวน์โหลด
     thaiDigits: true
   };
@@ -583,7 +581,8 @@ function updateV11Info(geo) {
   el.className = geo.overflow ? 'warn' : 'hint';
   el.textContent = geo.overflow
     ? `ข้อมูลยาวเกินกระดาษ ${geo.label} แผ่นเดียว แม้ใช้ตัวอักษร ๑๔ pt แล้ว — เลือกขนาดกระดาษที่ใหญ่ขึ้น หรือย่อข้อความให้สั้นลง`
-    : `ตัวอักษรในฉลาก ${thai(pt)} pt (ระบบปรับให้พอดีแผ่นเดียว ไม่ต่ำกว่า ๑๔ pt)`;
+    : `ตัวอักษรในฉลาก ${thai(pt)} pt (ระบบปรับให้พอดีแผ่นเดียว ไม่ต่ำกว่า ๑๔ pt)` +
+      (geo.W > geo.H ? ' · ตอนพิมพ์ให้ตั้งกระดาษเป็นแนวนอน' : '');
 }
 function setView(v) {
   state.view = v === 'v11' ? 'v11' : 'v12';
@@ -599,7 +598,7 @@ function syncForm() {
     else if (el.type === 'radio') el.checked = String(v) === el.value;
     else if (!el.dataset.k.match(/\.d$/)) el.value = v ?? '';
   }
-  refreshDays('docDate'); refreshDays('incDate');
+  refreshDays('docDate'); refreshDays('incDate'); refreshDays('v11Date');
   renderSuspects(); renderAccusers(); renderDrugs(); renderV11Drugs(); updateEcho();
   $$('.docsw button').forEach(b => b.classList.toggle('on', b.dataset.view === state.view));
 }
@@ -624,7 +623,7 @@ function onField(e) {
       state.phone = st ? fmtPhone(st[1]) : '';
       $('#f-phone').value = state.phone;
     }
-    if (/^(docDate|incDate)\.(m|y)$/.test(k)) refreshDays(k.split('.')[0]);
+    if (/^(docDate|incDate|v11Date)\.(m|y)$/.test(k)) refreshDays(k.split('.')[0]);
     if (k.startsWith('inv.')) updateEcho();
     if (k === 'thaiDigits') renderV11Drugs();
   } else if (el.dataset.list) {
@@ -672,7 +671,8 @@ function bindUI() {
   $('#btnNew').onclick = () => {
     if (!confirm('ล้างข้อมูลคดีเพื่อเริ่มฉบับใหม่?\n(คงข้อมูล สภ. เลขที่หนังสือส่วนหน้า พนักงานสอบสวน ผู้ลงชื่อ และเบอร์โทรไว้)')) return;
     const keep = { station: state.station, phone: state.phone, refA: state.refA, inv: state.inv, signer: state.signer,
-      contactPhone: state.contactPhone, thaiDigits: state.thaiDigits, caseYear: state.caseYear, view: state.view };
+      contactPhone: state.contactPhone, thaiDigits: state.thaiDigits, caseYear: state.caseYear, view: state.view,
+      v11: Object.assign(defaultState().v11, { size: state.v11.size }) };   // คงขนาดกระดาษฉลากที่ใช้ประจำไว้
     state = Object.assign(defaultState(), keep);
     syncForm(); saveState(); render();
     $('#form').scrollTop = 0;
@@ -850,21 +850,24 @@ function splitDrug(t) {
   return { look: m[1].trim(), qty: ((m[2] === 'จำนวน' ? '' : m[2] + ' ') + m[3]).trim() };
 }
 
-// ขนาดกระดาษ วยส.๑๑ — W/H = มม., ขอบ/หัวกระดาษ/แถว = ซม., font = ขนาดเริ่ม (ลดทีละ 0.5 จนพอดีแผ่นเดียว ต่ำสุด 14)
+// ขนาดกระดาษ วยส.๑๑ — W/H = มม. (W > H = แนวนอน), ขอบ/หัวกระดาษ/แถว = ซม., font = ขนาดเริ่ม (ลดทีละ 1 pt จนพอดีแผ่นเดียว ต่ำสุด 14)
+// กระดาษเล็กกว่า A4 ใช้แนวนอน ข้อเป็นคู่ซ้าย-ขวา เริ่มที่ 16 pt (ตามที่ผู้ใช้กำหนด)
 // style: tpl = ระยะเลขข้อแบบต้นแบบ A4, compact = ชิดซ้ายเพื่อประหยัดที่ · layout: วางข้อเป็นคู่ซ้าย-ขวาแค่ไหน
+// T ต้อง ≥ hd + ความสูงบรรทัดหัวกระดาษที่ 16 pt (0.75 ซม.) ไม่งั้น Word ดันเนื้อความลง
 const V11_MIN_PT = 14;
 const V11_SIZES = {
   A3: { label: 'A3 (297 × 420 มม.)', short: 'A3', W: 297, H: 420, T: 3.6, B: 1.77, L: 3.6, R: 3.6, hd: 1.77, font: 22, pad: 0.27, style: 'tpl', rowMax: 2.72, gap: 1, layout: 'stack' },
   A4: { label: 'A4 (210 × 297 มม.)', short: 'A4', W: 210, H: 297, T: 2.54, B: 1.25, L: 2.54, R: 2.54, hd: 1.25, font: 16, pad: 0.19, style: 'tpl', rowMax: 1.924, gap: 1, layout: 'stack' },
-  A5: { label: 'A5 (148 × 210 มม.)', short: 'A5', W: 148, H: 210, T: 1.8, B: 1.0, L: 1.5, R: 1.5, hd: 0.8, font: 15, pad: 0.15, style: 'compact', rowMax: 1.36, gap: 0.5, layout: 'stack' },
-  A6: { label: 'A6 (105 × 148 มม.)', short: 'A6', W: 105, H: 148, T: 1.1, B: 0.45, L: 0.7, R: 0.7, hd: 0.4, font: 14, pad: 0.1, style: 'compact', rowMax: 0.96, gap: 0.15, vp: 0.01, layout: 'stack' },
-  DL: { label: '210 × 99 มม.', short: '210 × 99 มม.', W: 210, H: 99, T: 1.15, B: 0.45, L: 1.0, R: 1.0, hd: 0.4, font: 14, pad: 0.15, style: 'compact', rowMax: 1.2, gap: 0.25, layout: 'wide' },
-  B6: { label: 'B6 (125 × 176 มม.)', short: 'B6', W: 125, H: 176, T: 1.5, B: 0.8, L: 1.0, R: 1.0, hd: 0.6, font: 14, pad: 0.12, style: 'compact', rowMax: 1.14, gap: 0.4, layout: 'stack' }
+  A5: { label: 'A5 แนวนอน (210 × 148 มม.)', short: 'A5 แนวนอน', W: 210, H: 148, T: 1.6, B: 0.8, L: 1.5, R: 1.5, hd: 0.7, font: 16, pad: 0.15, style: 'compact', rowMax: 1.9, gap: 0.5, layout: 'wide' },
+  A6: { label: 'A6 แนวนอน (148 × 105 มม.)', short: 'A6 แนวนอน', W: 148, H: 105, T: 1.2, B: 0.45, L: 0.8, R: 0.8, hd: 0.35, font: 16, pad: 0.1, style: 'compact', rowMax: 1.3, gap: 0.2, vp: 0.01, layout: 'wideTop' },
+  DL: { label: '210 × 99 มม. แนวนอน', short: '210 × 99 มม.', W: 210, H: 99, T: 1.2, B: 0.45, L: 1.0, R: 1.0, hd: 0.35, font: 16, pad: 0.15, style: 'compact', rowMax: 1.3, gap: 0.25, layout: 'wide' },
+  B6: { label: 'B6 แนวนอน (176 × 125 มม.)', short: 'B6 แนวนอน', W: 176, H: 125, T: 1.35, B: 0.6, L: 1.2, R: 1.2, hd: 0.5, font: 16, pad: 0.12, style: 'compact', rowMax: 1.6, gap: 0.35, layout: 'wide' }
 };
 const V11_LAYOUT = {      // เลขข้อในแต่ละแถว (๒ ตัว = แบ่งซ้าย-ขวา)
   stack: [[1], [2], [3, 4], [5, 6], [7], [8], [9], [10], [11], [12]],              // ตามต้นแบบ
   narrow: [[1], [2], [3], [4], [5], [6], [7], [8], [9], [10], [11], [12]],         // กระดาษแคบ
-  wide: [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12]]                       // กระดาษกว้างแต่เตี้ย
+  wide: [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12]],                      // กระดาษกว้างแต่เตี้ย
+  wideTop: [[1], [2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12]]                  // แนวนอนแคบ (A6): วันที่เต็มบรรทัด
 };
 const twCm = cm => Math.round(cm * 567);
 const twMm = mm => Math.round(mm * 1440 / 25.4);
@@ -872,7 +875,7 @@ const twMm = mm => Math.round(mm * 1440 / 25.4);
 function buildV11(s) {
   const P = V11_SIZES[(s.v11 || {}).size] || V11_SIZES.A4;
   let blocks;
-  for (let f = P.font; f >= V11_MIN_PT; f -= 0.5) {
+  for (let f = P.font; f >= V11_MIN_PT; f -= 1) {
     blocks = layoutV11(s, P, f);
     if (!blocks.geo.overflow) break;
   }
@@ -882,7 +885,7 @@ function buildV11(s) {
 // สร้างฉลากที่ขนาดตัวอักษร f แล้ววัดความสูงจริงในหน้าเว็บ (ซ่อนไว้) เพื่อตั้งความสูงแถวให้พอดีแผ่นเดียว
 function layoutV11(s, P, f) {
   const N = v => (s.thaiDigits ? thai(v) : String(v ?? ''));
-  const v = s.v11 || { date: 'doc', look: [], qty: [] };
+  const v = s.v11 || { look: [], qty: [] };
   const SZ = Math.round(f * 2), em = f * 20;                       // ขนาดเป็นครึ่งพอยต์ / ๑ em เป็น twip
   const r = (t, o) => R(t, Object.assign({ sz: SZ }, o));
   const W = twMm(P.W) - twCm(P.L) - twCm(P.R), pad = twCm(P.pad);
@@ -909,14 +912,19 @@ function layoutV11(s, P, f) {
   };
   // ข้อ ๑ วันที่ ...... เดือน ...... พ.ศ. ...... (ค่าอยู่กลางเส้นจุด กว้างตามต้นแบบ ย่อได้ถ้าช่องแคบ)
   const dateCell = (two, right) => {
-    const dt = v.date === 'inc' ? s.incDate : v.date === 'doc' ? s.docDate : null;
-    const ok = dt && dt.d && dt.m && dt.y;
-    const vals = ok ? [N(dt.d), MONTHS[dt.m - 1], N(dt.y)] : ['', '', ''];
+    // ผู้ใช้เลือก วัน/เดือน/ปี เองในฟอร์ม วยส.๑๑ — ช่องที่ไม่เลือกเว้นเป็นเส้นจุดไว้เขียนด้วยมือ
+    const dt = s.v11Date || {};
+    const vals = [dt.d ? N(dt.d) : '', dt.m ? MONTHS[dt.m - 1] : '', dt.y ? N(dt.y) : ''];
     const texts = ['วันที่ ', ' เดือน ', ' พ.ศ. '];
     const k = f / 16;
-    const mins = vals.map(x => runsWidthTw([r(x)]) + Math.round(240 * k));
-    let ws = [839, 1741, 879].map((w, i) => Math.max(Math.round(w * k), mins[i]));
     const room = inner(two, right) - lab - texts.reduce((a, t) => a + runsWidthTw([r(t)]), 0) - 30;
+    const tws = vals.map(x => runsWidthTw([r(x)]));
+    const sumT = tws.reduce((a, b) => a + b, 0);
+    // จุดขั้นต่ำสองข้างค่า: ปกติ ~¼ em ถ้าช่องแคบให้ลดลงจนอยู่บรรทัดเดียว (ถ้าแท็บเลยขอบ Word จะขึ้นบรรทัดใหม่แบบผิดตำแหน่ง)
+    let padMin = Math.round(240 * k);
+    if (sumT + 3 * padMin > room) padMin = Math.max(0, Math.floor((room - sumT) / 3));
+    const mins = tws.map(w => w + padMin);
+    let ws = [839, 1741, 879].map((w, i) => Math.max(Math.round(w * k), mins[i]));
     const sum = ws.reduce((a, b) => a + b, 0), sumMin = mins.reduce((a, b) => a + b, 0);
     if (sum > room) ws = ws.map((w, i) => Math.floor(mins[i] + (w - mins[i]) * Math.max(0, room - sumMin) / Math.max(1, sum - sumMin)));
     const runs = [r('๑.'), TAB];
