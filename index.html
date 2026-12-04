@@ -190,13 +190,21 @@ input[disabled]{background:#f1f3f6;color:#8a93a3}
   </section>
 
   <section class="card">
-    <h2><span class="no">๑</span>เลขคดีและผู้ต้องหา</h2>
+    <h2><span class="no">๑</span>เลขคดี เลขที่ยึดทรัพย์ และผู้ต้องหา</h2>
     <div class="field">
       <span class="lbl">เลขคดีที่</span>
       <div class="row">
         <input type="text" class="grow" data-k="caseNo" inputmode="numeric" aria-label="เลขคดี" placeholder="เลขคดี">
         <span class="slash">/</span>
         <input type="text" class="grow" data-k="caseYear" data-num inputmode="numeric" maxlength="4" aria-label="ปี พ.ศ." placeholder="ปี พ.ศ.">
+      </div>
+    </div>
+    <div class="field">
+      <span class="lbl">เลขที่ยึดทรัพย์ที่</span>
+      <div class="row">
+        <input type="text" class="grow" data-k="seizeA" aria-label="เลขที่ยึดทรัพย์ ส่วนหน้า" placeholder="ส่วนหน้า">
+        <span class="slash">/</span>
+        <input type="text" class="grow" data-k="seizeB" aria-label="เลขที่ยึดทรัพย์ ส่วนหลัง" placeholder="ส่วนหลัง">
       </div>
     </div>
     <div id="suspects"></div>
@@ -260,7 +268,13 @@ input[disabled]{background:#f1f3f6;color:#8a93a3}
 
   <section class="card">
     <h2><span class="no">๑๑</span>ผู้นำส่งยาเสพติดของกลาง</h2>
-    <div class="field"><label>โดยมอบหมายให้</label><input type="text" data-k="courier.name"></div>
+    <div class="field">
+      <span class="lbl">โดยมอบหมายให้ (ยศ และ ชื่อ-สกุล)</span>
+      <div class="row">
+        <select data-k="courier.rank" id="f-courierRank" style="max-width:150px" aria-label="ยศ ผู้นำส่ง"></select>
+        <input type="text" class="grow" data-k="courier.name" aria-label="ชื่อ-สกุล ผู้นำส่ง" placeholder="ชื่อ-สกุล">
+      </div>
+    </div>
     <div class="field"><label>ตำแหน่ง</label><input type="text" data-k="courier.pos"></div>
     <div class="field"><label>เลขบัตรประจำตัวประชาชน</label><input type="text" data-k="courier.id" inputmode="numeric"></div>
   </section>
@@ -352,13 +366,13 @@ function defaultState() {
   return {
     station: '', phone: '', refA: '', refB: '',
     docDate: { d: NOW.getDate(), m: NOW.getMonth() + 1, y: BE },
-    caseNo: '', caseYear: String(BE),
+    caseNo: '', caseYear: String(BE), seizeA: '', seizeB: '',
     suspects: [newSuspect()],
     incDate: { d: '', m: '', y: '' },
     place: '', accusers: [newAccuser()], charge: '',
     inv: { rank: '', name: '', pos: '' },
     facts: '', foundAt: '', drugs: [''], purpose: '',
-    courier: { name: '', pos: '', id: '' },
+    courier: { rank: '', name: '', pos: '', id: '' },
     signer: { name: '', pos: '' }, contactPhone: '',
     thaiDigits: true
   };
@@ -392,9 +406,11 @@ function opt(v, t, sel) { return `<option value="${esc(v)}"${sel ? ' selected' :
 
 function fillStatic() {
   $('#f-station').innerHTML = opt('', '— เลือก สภ. —') + STATIONS.map(([n]) => opt(n)).join('');
-  $('#f-invRank').innerHTML = opt('', 'ยศ') +
+  const rankOpts = opt('', 'ยศ') +
     `<optgroup label="ยศตำรวจ">${POLICE.map(r => opt(r)).join('')}</optgroup>` +
     `<optgroup label="ยศตำรวจ (หญิง)">${POLICE_F.map(r => opt(r)).join('')}</optgroup>`;
+  $('#f-invRank').innerHTML = rankOpts;       // ข้อ ๖
+  $('#f-courierRank').innerHTML = rankOpts;   // ข้อ ๑๑
   for (const box of $$('[data-date]')) {
     const k = box.dataset.date;
     const years = []; for (let y = BE + 1; y >= BE - 10; y--) years.push(y);
@@ -662,7 +678,9 @@ function buildDoc(s) {
     { before: 120, indL: REF_HANG, hang: REF_HANG, sp: -6 });
 
   // ๑. เลขคดี + ผู้ต้องหา
-  const r1 = [B('๑. เลขคดีที่'), R(' ' + N((s.caseNo || '') + '/' + (s.caseYear || '')) + ' ')];
+  const seize = (s.seizeA || s.seizeB) ? `${s.seizeA}/${s.seizeB}` : '';
+  const r1 = [B('๑. เลขคดีที่'), R(' ' + N((s.caseNo || '') + '/' + (s.caseYear || '')) + ' '),
+    B('เลขที่ยึดทรัพย์ที่'), R(' ' + N(seize) + ' ')];
   s.suspects.forEach((p, i) => {
     if (i === 0) r1.push(B('ชื่อผู้ต้องหา'), R(' ')); else r1.push(R(' และ '));
     const idNo = p.idType === 'passport' ? p.idNo : N(p.idNo);
@@ -704,7 +722,7 @@ function buildDoc(s) {
   P([B('๑๐. จุดประสงค์ในการตรวจพิสูจน์')], Object.assign({ keepNext: true }, ITEM));
   P([B('๑๐.๑'), TAB, R(s.purpose !== '' && PURPOSES[+s.purpose] ? PURPOSES[+s.purpose] : '')], Object.assign({ before: 120 }, SUB));
 
-  P([B('๑๑. โดยมอบหมายให้'), R(' ' + s.courier.name + ' '), B('ตำแหน่ง'), R(' ' + N(s.courier.pos) + ' '),
+  P([B('๑๑. โดยมอบหมายให้'), R(' ' + joinName(s.courier.rank, s.courier.name) + ' '), B('ตำแหน่ง'), R(' ' + N(s.courier.pos) + ' '),
     B('เลขบัตรประจำตัวประชาชน'), R(' ' + N(s.courier.id) + ' '), R('เป็นผู้นำส่งยาเสพติดของกลาง')],
     Object.assign({ keepNext: true }, ITEM));      // ไม่ให้ส่วนลงชื่อขึ้นหน้าใหม่อยู่ลำพัง
 
