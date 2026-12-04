@@ -95,10 +95,11 @@ input[disabled]{background:#f1f3f6;color:#8a93a3}
 .pwrap{width:calc(21cm * var(--s));height:calc(29.7cm * var(--s));flex:none}
 .page{width:21cm;height:29.7cm;background:#fff;color:#000;position:relative;overflow:hidden;
   transform:scale(var(--s));transform-origin:0 0;box-shadow:0 2px 14px rgba(0,0,0,.35)}
-.pbody{position:absolute;left:3cm;right:2cm;top:1.5cm;height:26.2cm}
-.page.next .pbody{top:1.96cm;height:25.74cm}
-.pno{position:absolute;left:3cm;right:2cm;top:1cm;text-align:center;font-family:'TH Sarabun New';font-size:16pt;line-height:1.3}
-.doc{font-family:'TH Sarabun New';font-size:16pt;line-height:1.3;font-kerning:normal}
+.pbody{position:absolute;left:3cm;right:2cm;top:1.5cm;height:26.95cm}   /* ขอบล่าง 1.25 ซม. */
+.page.next .pbody{top:1.96cm;height:26.49cm}
+/* ระยะบรรทัด 1.331 = ที่ Word ใช้กับ TH Sarabun New (winAscent+winDescent+lineGap ของฟอนต์) */
+.pno{position:absolute;left:3cm;right:2cm;top:1cm;text-align:center;font-family:'TH Sarabun New';font-size:16pt;line-height:1.331}
+.doc{font-family:'TH Sarabun New';font-size:16pt;line-height:1.331;font-kerning:normal}
 .doc .p{margin:0;white-space:pre-wrap;overflow-wrap:break-word;text-justify:inter-character}
 .doc .p.empty::after{content:'\200b'}
 .doc .b{font-weight:700}
@@ -107,6 +108,26 @@ input[disabled]{background:#f1f3f6;color:#8a93a3}
 .masthead{position:relative;height:1.5cm;display:flex;align-items:center;justify-content:center}
 .masthead img{position:absolute;left:.19cm;top:0;width:1.5cm;height:1.5cm}
 .masthead .mt{font-size:29pt;font-weight:700;line-height:1}
+.doc .u{text-decoration:underline;text-underline-offset:.12em}
+/* เส้นจุดไข่ปลา: .lead = เติมจุดถึงสุดบรรทัด (ความกว้างตั้งหลังจัดหน้า), .blank = ช่องว่างกว้างคงที่ ค่ากลางช่อง */
+.doc .lead{display:inline-block;width:0;overflow:hidden;white-space:nowrap;vertical-align:top;text-indent:0}
+.doc .blank{display:inline-flex;vertical-align:baseline;white-space:nowrap;text-indent:0}
+.doc .blank .f{flex:1 1 0;min-width:0;overflow:hidden}
+.doc .blank .f:first-child{direction:rtl}
+.doc .blank .v{padding:0 .06em}
+/* วยส.๑๑ ฉลากปิดภาชนะ */
+.page.v11 .pbody,.page.v11.next .pbody{left:2.54cm;right:2.54cm;top:2.54cm;height:25.91cm}  /* ขอบล่าง 1.25 ซม. */
+.formno{position:absolute;right:2.54cm;top:1.25cm;font-family:'TH Sarabun New';font-size:16pt;line-height:1.331}
+.v11t{border-top:0}
+.v11r{display:flex;min-height:1.924cm;border-bottom:.5pt solid #000}
+.v11c{flex:1 1 0;min-width:0;display:flex;align-items:center;padding:0 .19cm}
+.v11r.two .v11c:first-child{border-right:.5pt solid #000}
+.v11c>.p{flex:1;min-width:0;position:relative}
+/* ตัวเลือกเอกสาร */
+.docsw{display:flex;gap:4px;flex-wrap:wrap}
+.docsw button{border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:999px;padding:0 12px;
+  min-height:30px;font-size:18px;cursor:pointer}
+.docsw button.on{background:#ffd56a;border-color:#ffd56a;color:#1d2433;font-weight:700}
 
 @media (max-width:980px){
   .layout{display:block;height:auto}
@@ -140,7 +161,7 @@ input[disabled]{background:#f1f3f6;color:#8a93a3}
 <header class="topbar">
   <div class="ttl">
     <h1>วยส.๑๒ · บันทึกข้อความส่งตรวจพิสูจน์ยาเสพติด</h1>
-    <div class="sub">กรอกข้อมูลด้านซ้าย เอกสารด้านขวาจะเปลี่ยนตามทันที</div>
+    <div class="sub">กรอกข้อมูลด้านซ้าย เอกสารด้านขวาจะเปลี่ยนตามทันที · สร้างฉลาก วยส.๑๑ จากข้อมูลชุดเดียวกันได้</div>
   </div>
   <button class="btn ghost" id="btnNew" type="button" title="ล้างข้อมูลคดี แต่คงข้อมูล สภ./พนักงานสอบสวน/ผู้ลงชื่อไว้">เริ่มฉบับใหม่</button>
   <button class="btn" id="btnPrint" type="button">
@@ -292,6 +313,22 @@ input[disabled]{background:#f1f3f6;color:#8a93a3}
     <div class="field"><label>โทร.</label><input type="text" data-k="contactPhone" inputmode="tel"></div>
   </section>
 
+  <section class="card" id="card-v11">
+    <h2>วยส.๑๑ · ฉลากปิดภาชนะยาเสพติดของกลาง</h2>
+    <div class="hint" style="margin-bottom:8px">ดึงจากข้อมูลด้านบนอัตโนมัติ: สังกัด (ส่วนราชการ) · เลขคดี · เลขยึดทรัพย์ · ชื่อผู้ต้องหา ·
+      ผู้กล่าวหา (เป็นเจ้าพนักงานผู้จับ/ผู้ยึด) · พนักงานสอบสวน — ทำฉลาก ๑ หน้า ต่อยาเสพติด ๑ รายการในข้อ ๙ ส่วนช่องลายมือชื่อเว้นไว้ลงชื่อจริง</div>
+    <div class="field">
+      <span class="lbl">ข้อ ๑ วันที่ในฉลาก</span>
+      <div class="seg">
+        <label><input type="radio" name="v11date" value="doc" data-k="v11.date">ตามวันที่ของหนังสือ</label>
+        <label><input type="radio" name="v11date" value="inc" data-k="v11.date">ตามวันที่เกิดเหตุ</label>
+        <label><input type="radio" name="v11date" value="" data-k="v11.date">เว้นว่าง</label>
+      </div>
+    </div>
+    <div id="v11drugs"></div>
+    <div class="adder"><button class="btn line small" type="button" id="showV11">ดูตัวอย่าง วยส.๑๑</button></div>
+  </section>
+
   <section class="card">
     <h2>ตั้งค่า</h2>
     <label class="check"><input type="checkbox" data-k="thaiDigits"> แสดงตัวเลขในเอกสารเป็นเลขไทย</label>
@@ -300,7 +337,13 @@ input[disabled]{background:#f1f3f6;color:#8a93a3}
 </main>
 
 <section class="preview-pane" id="previewPane">
-  <div class="preview-head"><span>ตัวอย่างเอกสาร (A4)</span><span id="pageCount"></span></div>
+  <div class="preview-head">
+    <div class="docsw" role="group" aria-label="เลือกเอกสาร">
+      <button type="button" data-view="v12">วยส.๑๒ บันทึกข้อความ</button>
+      <button type="button" data-view="v11">วยส.๑๑ ฉลากปิดภาชนะ</button>
+    </div>
+    <span id="pageCount"></span>
+  </div>
   <div id="pages"></div>
 </section>
 </div>
@@ -374,6 +417,8 @@ function defaultState() {
     facts: '', foundAt: '', drugs: [''], purpose: '',
     courier: { rank: '', name: '', pos: '', id: '' },
     signer: { name: '', pos: '' }, contactPhone: '',
+    v11: { date: 'doc', look: [], qty: [] },   // วยส.๑๑: แหล่งวันที่ + ข้อความแก้เองต่อรายการยาเสพติด
+    view: 'v12',                                // เอกสารที่แสดง/พิมพ์/ดาวน์โหลด
     thaiDigits: true
   };
 }
@@ -504,6 +549,29 @@ function renderDrugs() {
     </div>`).join('');
 }
 
+// วยส.๑๑: ช่องแก้ "ลักษณะ" (ข้อ ๙) และ "จำนวน" (ข้อ ๑๐) ของฉลากแต่ละใบ เว้นว่าง = แยกจากข้อความข้อ ๙ อัตโนมัติ
+function renderV11Drugs() {
+  const N = v => (state.thaiDigits ? thai(v) : String(v ?? ''));
+  $('#v11drugs').innerHTML = state.drugs.map((d, i) => {
+    const auto = splitDrug(N(d));
+    return `
+    <div class="subcard">
+      <div class="sub-head"><span>ฉลากที่ ${i + 1} · ยาเสพติดรายการ ๙.${thai(i + 1)}</span></div>
+      <div class="field"><label>ข้อ ๙ ลักษณะยาเสพติด</label>
+        <input type="text" data-k="v11.look.${i}" placeholder="${esc(auto.look ? 'อัตโนมัติ: ' + auto.look : 'เว้นว่าง')}"></div>
+      <div class="field"><label>ข้อ ๑๐ จำนวนยาเสพติด</label>
+        <input type="text" data-k="v11.qty.${i}" placeholder="${esc(auto.qty ? 'อัตโนมัติ: ' + auto.qty : 'เว้นว่าง')}"></div>
+    </div>`;
+  }).join('') + `<div class="hint" style="margin:-4px 0 10px">ช่องที่เว้นว่างจะใช้ข้อความจากข้อ ๙ โดยแยกส่วนตั้งแต่คำว่า “จำนวน / น้ำหนัก / ปริมาณ” ไปไว้ข้อ ๑๐</div>`;
+  for (const el of $$('#v11drugs [data-k]')) el.value = getPath(el.dataset.k) ?? '';
+}
+function setView(v) {
+  state.view = v === 'v11' ? 'v11' : 'v12';
+  $$('.docsw button').forEach(b => b.classList.toggle('on', b.dataset.view === state.view));
+  saveState();
+  render();
+}
+
 function syncForm() {
   for (const el of $$('[data-k]')) {
     const v = getPath(el.dataset.k);
@@ -512,7 +580,8 @@ function syncForm() {
     else if (!el.dataset.k.match(/\.d$/)) el.value = v ?? '';
   }
   refreshDays('docDate'); refreshDays('incDate');
-  renderSuspects(); renderAccusers(); renderDrugs(); updateEcho();
+  renderSuspects(); renderAccusers(); renderDrugs(); renderV11Drugs(); updateEcho();
+  $$('.docsw button').forEach(b => b.classList.toggle('on', b.dataset.view === state.view));
 }
 const invFull = () => joinName(state.inv.rank, state.inv.name);
 function updateEcho() { $('#invEcho').textContent = invFull() || '–'; }
@@ -537,9 +606,10 @@ function onField(e) {
     }
     if (/^(docDate|incDate)\.(m|y)$/.test(k)) refreshDays(k.split('.')[0]);
     if (k.startsWith('inv.')) updateEcho();
+    if (k === 'thaiDigits') renderV11Drugs();
   } else if (el.dataset.list) {
     const list = el.dataset.list, i = +el.dataset.i, f = el.dataset.f;
-    if (list === 'drugs') state.drugs[i] = el.value;
+    if (list === 'drugs') { state.drugs[i] = el.value; renderV11Drugs(); }
     else state[list][i][f] = el.value;
     if (list === 'suspects' && f === 'idType') {
       renderSuspects();
@@ -559,6 +629,9 @@ function bindUI() {
     const b = e.target.closest('[data-del]');
     if (!b) return;
     state[b.dataset.del].splice(+b.dataset.i, 1);
+    if (b.dataset.del === 'drugs') {             // ข้อความแก้เองของ วยส.๑๑ ต้องเลื่อนตามรายการที่ลบ
+      state.v11.look.splice(+b.dataset.i, 1); state.v11.qty.splice(+b.dataset.i, 1); renderV11Drugs();
+    }
     ({ suspects: renderSuspects, accusers: renderAccusers, drugs: renderDrugs })[b.dataset.del]();
     saveState(); scheduleRender();
   });
@@ -569,7 +642,7 @@ function bindUI() {
   };
   $('#addAccuser').onclick = () => { state.accusers.push(newAccuser()); renderAccusers(); saveState(); scheduleRender(); };
   $('#addDrug').onclick = () => {
-    state.drugs.push(''); renderDrugs(); saveState(); scheduleRender();
+    state.drugs.push(''); renderDrugs(); renderV11Drugs(); saveState(); scheduleRender();
     $(`[data-list="drugs"][data-i="${state.drugs.length - 1}"]`).focus();
   };
   $('#copyInv').onclick = () => {
@@ -579,14 +652,18 @@ function bindUI() {
   $('#btnNew').onclick = () => {
     if (!confirm('ล้างข้อมูลคดีเพื่อเริ่มฉบับใหม่?\n(คงข้อมูล สภ. เลขที่หนังสือส่วนหน้า พนักงานสอบสวน ผู้ลงชื่อ และเบอร์โทรไว้)')) return;
     const keep = { station: state.station, phone: state.phone, refA: state.refA, inv: state.inv, signer: state.signer,
-      contactPhone: state.contactPhone, thaiDigits: state.thaiDigits, caseYear: state.caseYear };
+      contactPhone: state.contactPhone, thaiDigits: state.thaiDigits, caseYear: state.caseYear, view: state.view };
     state = Object.assign(defaultState(), keep);
     syncForm(); saveState(); render();
     $('#form').scrollTop = 0;
     toast('เริ่มฉบับใหม่แล้ว');
   };
-  $('#btnPrint').onclick = () => { if (!validate()) return; showPreviewForOutput(); render(); window.print(); };
-  $('#btnDocx').onclick = () => { if (!validate()) return; downloadDocx(); };
+  // ตรวจเลือกประเภทเลขเอกสารผู้ต้องหาเฉพาะ วยส.๑๒ (วยส.๑๑ ไม่ใช้เลขเอกสาร)
+  const ok = () => state.view === 'v11' || validate();
+  $('#btnPrint').onclick = () => { if (!ok()) return; showPreviewForOutput(); render(); window.print(); };
+  $('#btnDocx').onclick = () => { if (!ok()) return; downloadDocx(); };
+  $$('.docsw button').forEach(b => b.onclick = () => setView(b.dataset.view));
+  $('#showV11').onclick = () => { setView('v11'); if (getComputedStyle($('.mtabs')).display !== 'none') setTab('preview'); };
   window.addEventListener('beforeprint', () => { showPreviewForOutput(); render(); });
   window.addEventListener('afterprint', restoreTab);
   $$('.mtabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
@@ -636,11 +713,13 @@ function cleanRuns(runs) {             // กันช่องว่างซ�
   let prevSpace = false;
   for (const r of runs) {
     if (r.tab) { prevSpace = true; continue; }
+    if (r.lead || r.blank) { prevSpace = false; continue; }
     if (prevSpace) r.t = r.t.replace(/^ +/, '');
     if (r.t) prevSpace = / $/.test(r.t);
   }
-  return runs.filter(r => r.tab || r.t);
+  return runs.filter(r => r.tab || r.lead || r.blank || r.t);
 }
+const LEAD = { lead: true };                           // เติมจุด .... ถึงสุดบรรทัด (Word = แท็บขวาแบบมีจุดนำ)
 const lines = s => String(s || '').replace(/\r/g, '').replace(/\t/g, ' ').split('\n');
 
 // ความกว้างข้อความเป็น twip (1 px = 15 twip) ใช้วางจุดแท็บให้ตรงกันทั้งบนจอและใน Word
@@ -741,9 +820,90 @@ function buildDoc(s) {
 }
 
 /* =====================================================================
+   วยส.๑๑ ฉลากปิดภาชนะยาเสพติดของกลาง (ใช้ข้อมูลชุดเดียวกับ วยส.๑๒)
+   ===================================================================== */
+// แยกข้อความรายการยาเสพติดเป็น ลักษณะ (ก่อนคำว่า จำนวน/น้ำหนัก/ปริมาณ) และ จำนวน (ตั้งแต่คำนั้น)
+function splitDrug(t) {
+  t = String(t || '').replace(/\s+/g, ' ').trim();
+  const m = t.match(/^(.*?)\s*(จำนวน|น้ำหนัก|ปริมาณ)\s*(.*)$/);
+  if (!m || !m[1]) return { look: t, qty: '' };
+  return { look: m[1].trim(), qty: ((m[2] === 'จำนวน' ? '' : m[2] + ' ') + m[3]).trim() };
+}
+
+const V11 = {
+  TBL: 9026,                 // กว้างตาราง = ระหว่างขอบซ้าย-ขวา 2.54 ซม. (twip)
+  CELL_PAD: 108,             // ระยะขอบในช่อง 0.19 ซม.
+  ROW_H: 1091,               // สูงแถวอย่างน้อย 1.924 ซม. (ตามต้นแบบ)
+  NOTE: 'ให้พนักงานสอบสวนตรวจสอบและบรรจุยาเสพติดต่อหน้าเจ้าพนักงานผู้จับหรือผู้ยึด และผู้ต้องหา (ถ้ามี) และกรอกรายละเอียดลงบนแบบ วยส. ๑๑ นี้แล้วปิดทับรอยผนึก ในกรณีที่มีผู้แทนสถานตรวจพิสูจน์มาร่วมตรวจสอบและบรรจุยาเสพติด ให้ลงลายมือชื่อร่วมกับพนักงานสอบสวนด้วย'
+};
+
+function buildV11(s) {
+  const N = v => (s.thaiDigits ? thai(v) : String(v ?? ''));
+  const v = s.v11 || { date: 'doc', look: [], qty: [] };
+  const CELL = { indL: 720, hang: 363, tabAt: 720, jc: 'left' };   // เลขข้อที่ 0.63 ซม. ข้อความที่ 1.27 ซม.
+  const full = V11.TBL - 2 * V11.CELL_PAD, half = V11.TBL / 2 - 2 * V11.CELL_PAD;
+  // ช่องทั่วไป: เลขข้อ  หัวข้อ ค่า ........ (จุดถึงสุดช่อง)
+  const cell = (no, label, value, w) => Object.assign({ type: 'p', leadAt: w,
+    runs: cleanRuns([R(no), TAB, R(label + ' '), R(value ? value + ' ' : ''), LEAD]) }, CELL);
+
+  // ข้อ ๑ วันที่ ...... เดือน ...... พ.ศ. ...... (ค่าอยู่กลางเส้นจุด ความกว้างเส้นตามต้นแบบ)
+  const dt = v.date === 'inc' ? s.incDate : v.date === 'doc' ? s.docDate : null;
+  const ok = dt && dt.d && dt.m && dt.y;
+  const runs1 = [R('๑.'), TAB];
+  let x = CELL.tabAt;
+  const text = t => { runs1.push(R(t)); x += runsWidthTw([R(t)]); };
+  const blank = (val, min) => {
+    const w = Math.max(min, runsWidthTw([R(val)]) + 240);
+    runs1.push({ t: val, blank: w, c: x + Math.round(w / 2), e: x + w }); x += w;
+  };
+  text('วันที่ '); blank(ok ? N(dt.d) : '', 839);
+  text(' เดือน '); blank(ok ? MONTHS[dt.m - 1] : '', 1741);
+  text(' พ.ศ. '); blank(ok ? N(dt.y) : '', 879);
+  const row1 = Object.assign({ type: 'p', runs: runs1 }, CELL);
+
+  const unit = s.station ? s.station + ' ภ.จว.เลย' : '';
+  const caseNo = s.caseNo ? N(`${s.caseNo}/${s.caseYear}`) : '';
+  const seize = (s.seizeA || s.seizeB) ? N(`${s.seizeA}/${s.seizeB}`) : '';
+  const suspects = s.suspects.map(p => p.name.trim()).filter(Boolean).join(' และ ');
+  const officers = s.accusers.map(a => joinName(a.prefix === '__custom' ? a.custom : a.prefix, a.name)).filter(Boolean).join(' และ ');
+  const inv = joinName(s.inv.rank, s.inv.name);
+
+  const out = [];
+  (s.drugs.length ? s.drugs : ['']).forEach((d, i) => {
+    const auto = splitDrug(N(d));
+    const look = String(v.look[i] || '').trim() ? N(v.look[i].trim()) : auto.look;
+    const qty = String(v.qty[i] || '').trim() ? N(v.qty[i].trim()) : auto.qty;
+    out.push({ type: 'p', runs: [B('ฉลากปิดภาชนะยาเสพติดของกลาง', { u: true })], jc: 'center', pageBreak: i > 0 });
+    out.push({ type: 'p', runs: [] });
+    out.push({ type: 'v11table', rows: [
+      [row1],
+      [cell('๒.', 'สังกัดพนักงานสอบสวน', unit, full)],
+      [cell('๓.', 'เลขคดี', caseNo, half), cell('๔.', 'ยึดทรัพย์เลขที่', seize, half)],
+      [cell('๕.', 'ชื่อผู้ต้องหา', suspects, half), cell('๖.', 'ลายมือชื่อผู้ต้องหา', '', half)],
+      [cell('๗.', 'ชื่อเจ้าพนักงานผู้จับหรือผู้ยึด', officers, full)],
+      [cell('๘.', 'ลายมือชื่อเจ้าพนักงานผู้จับหรือผู้ยึด', '', full)],
+      [cell('๙.', 'ลักษณะยาเสพติด (ระบุ เช่น ผง ก้อน เม็ด สี ฯลฯ)', look, full)],
+      [cell('๑๐.', 'จำนวนยาเสพติด (ระบุ เช่น ปริมาณ จำนวน น้ำหนัก ฯลฯ)', qty, full)],
+      [cell('๑๑.', 'ชื่อพนักงานสอบสวน', inv, full)],
+      [cell('๑๒.', 'ลายมือชื่อพนักงานสอบสวน', '', full)]
+    ] });
+    out.push({ type: 'p', runs: [] }, { type: 'p', runs: [] });
+    out.push({ type: 'p', runs: [B('คำแนะนำ', { u: true }), R('  ' + V11.NOTE)] });
+  });
+  return out;
+}
+
+const VIEWS = {
+  v12: { build: buildDoc, cls: '', pno: true, head: '', file: 'วยส12' },
+  v11: { build: buildV11, cls: 'v11', pno: false, head: 'แบบ วยส. ๑๑', file: 'วยส11' }
+};
+const curView = () => VIEWS[state.view] || VIEWS.v12;
+
+/* =====================================================================
    แสดงผลบนหน้าจอ + แบ่งหน้า A4
    ===================================================================== */
 const tw = v => (v / 567).toFixed(3) + 'cm';
+const DOTS = '.'.repeat(260);
 
 function paraEl(bl) {
   const p = document.createElement('p');
@@ -765,8 +925,18 @@ function paraEl(bl) {
   }
   for (const r of bl.runs) {
     if (r.tab) { target = p; continue; }
+    if (r.lead) {                                // ความกว้างจริงตั้งใน fillLeaders() หลังจัดหน้าแล้ว
+      const l = document.createElement('span'); l.className = 'lead'; l.textContent = DOTS;
+      target.append(l); continue;
+    }
+    if (r.blank) {                               // ช่องจุดกว้างคงที่ ค่าอยู่กลางช่อง (ตรงกับแท็บกึ่งกลางใน Word)
+      const k = document.createElement('span'); k.className = 'blank'; k.style.width = tw(r.blank);
+      k.innerHTML = `<span class="f">${DOTS}</span><span class="v">${esc(r.t)}</span><span class="f">${DOTS}</span>`;
+      target.append(k); continue;
+    }
     const sp = document.createElement('span');
     if (r.b) sp.className = 'b';
+    if (r.u) sp.classList.add('u');
     if (r.sz && r.sz !== 32 && r.sz !== bl.sz) sp.style.fontSize = (r.sz / 2) + 'pt';
     if (r.nb) sp.style.whiteSpace = 'nowrap';   // ทั้งก้อนอยู่บรรทัดเดียว ถ้าไม่พอให้ขึ้นบรรทัดใหม่ทั้งก้อน
     sp.textContent = r.t;
@@ -788,7 +958,31 @@ function blockEl(bl) {
     bl.items.forEach(it => d.append(paraEl(it)));
     return d;
   }
+  if (bl.type === 'v11table') {
+    const t = document.createElement('div');
+    t.className = 'v11t keep';
+    for (const row of bl.rows) {
+      const r = document.createElement('div');
+      r.className = 'v11r' + (row.length > 1 ? ' two' : '');
+      for (const c of row) {
+        const cell = document.createElement('div'); cell.className = 'v11c';
+        cell.append(paraEl(c)); r.append(cell);
+      }
+      t.append(r);
+    }
+    return t;
+  }
   return paraEl(bl);
+}
+
+// เติมจุดจากท้ายข้อความถึงขอบขวาของย่อหน้า (บรรทัดสุดท้าย) — ใช้ offset* จึงไม่ขึ้นกับการย่อหน้าจอ
+function fillLeaders(root) {
+  for (const el of root.querySelectorAll('.lead')) {
+    el.style.width = '0px';
+    const p = el.closest('.p');
+    const right = p.offsetWidth - parseFloat(getComputedStyle(p).paddingRight || 0);
+    el.style.width = Math.max(0, Math.floor(right - el.offsetLeft - 1)) + 'px';
+  }
 }
 
 const fits = (el, body) => el.getBoundingClientRect().bottom <= body.getBoundingClientRect().bottom + 0.5;
@@ -843,18 +1037,21 @@ function render() {
   if (!host.offsetParent) return;          // แผงตัวอย่างถูกซ่อน (มือถือ) จะ render ตอนเปิดดู
   applyScale();
   host.innerHTML = '';
+  const view = curView();
   let pageNo = 0;
   const newPage = () => {
     pageNo++;
     const wrap = document.createElement('div'); wrap.className = 'pwrap';
-    const pg = document.createElement('div'); pg.className = 'page' + (pageNo > 1 ? ' next' : '');
-    if (pageNo > 1) { const pn = document.createElement('div'); pn.className = 'pno'; pn.textContent = '- ' + thai(pageNo) + ' -'; pg.append(pn); }
+    const pg = document.createElement('div'); pg.className = 'page' + (view.cls ? ' ' + view.cls : '') + (pageNo > 1 ? ' next' : '');
+    if (view.pno && pageNo > 1) { const pn = document.createElement('div'); pn.className = 'pno'; pn.textContent = '- ' + thai(pageNo) + ' -'; pg.append(pn); }
+    if (view.head) { const h = document.createElement('div'); h.className = 'formno'; h.textContent = view.head; pg.append(h); }
     const body = document.createElement('div'); body.className = 'pbody doc';
     pg.append(body); wrap.append(pg); host.append(wrap);
     return body;
   };
   let body = newPage();
-  for (const bl of buildDoc(state)) {
+  for (const bl of view.build(state)) {
+    if (bl.pageBreak && body.childElementCount) body = newPage();   // วยส.๑๑: ฉลากละหน้า
     let el = blockEl(bl);
     body.append(el);
     let guard = 0;
@@ -871,6 +1068,7 @@ function render() {
       body.append(el);
     }
   }
+  fillLeaders(host);
   $('#pageCount').textContent = `ทั้งหมด ${thai(pageNo)} หน้า`;
 }
 
@@ -884,17 +1082,28 @@ const xesc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,
 function runXml(r, sp, psz) {
   if (r.tab) return '<w:r><w:tab/></w:r>';
   const sz = r.sz || psz || 32;
+  const tabR = `<w:r><w:rPr>${FONT}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:tab/></w:r>`;
+  if (r.lead) return tabR;                                   // แท็บขวาแบบมีจุดนำถึงสุดช่อง
+  if (r.blank) return tabR + (r.t ? runXml(R(r.t), sp, psz) : '') + tabR;   // แท็บกึ่งกลาง + แท็บซ้าย (มีจุดนำทั้งคู่)
   // nb: เว้นวรรคเป็น no-break space และขีดเป็น non-breaking hyphen เพื่อไม่ให้ Word ตัดขึ้นบรรทัดใหม่กลางเลข
   const body = r.nb
     ? r.t.replace(/ /g, ' ').split('-').map(x => `<w:t xml:space="preserve">${xesc(x)}</w:t>`).join('<w:noBreakHyphen/>')
     : `<w:t xml:space="preserve">${xesc(r.t)}</w:t>`;
-  return `<w:r><w:rPr>${FONT}${r.b ? '<w:b/><w:bCs/>' : ''}${sp ? `<w:spacing w:val="${sp}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:cs/></w:rPr>${body}</w:r>`;
+  return `<w:r><w:rPr>${FONT}${r.b ? '<w:b/><w:bCs/>' : ''}${r.u ? '<w:u w:val="single"/>' : ''}${sp ? `<w:spacing w:val="${sp}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:cs/></w:rPr>${body}</w:r>`;
 }
 function paraXml(bl, keepNext) {
   const sz = bl.sz || 32;
   let pp = '';
   if (bl.keepNext || keepNext) pp += '<w:keepNext/>';
-  if (bl.tabAt != null) pp += `<w:tabs><w:tab w:val="left" w:pos="${bl.tabAt}"/></w:tabs>`;
+  if (bl.pageBreak) pp += '<w:pageBreakBefore/>';
+  const tabs = [];
+  if (bl.tabAt != null) tabs.push({ v: 'left', pos: bl.tabAt });
+  for (const r of bl.runs) {
+    if (r.blank) tabs.push({ v: 'center', pos: r.c, dot: 1 }, { v: 'left', pos: r.e, dot: 1 });
+    if (r.lead) tabs.push({ v: 'right', pos: bl.leadAt, dot: 1 });
+  }
+  if (tabs.length) pp += '<w:tabs>' + tabs.sort((a, b) => a.pos - b.pos)
+    .map(t => `<w:tab w:val="${t.v}"${t.dot ? ' w:leader="dot"' : ''} w:pos="${t.pos}"/>`).join('') + '</w:tabs>';
   pp += `<w:spacing w:before="${bl.before || 0}" w:after="0" w:line="240" w:lineRule="auto"/>`;
   if (bl.indL || bl.hang) pp += `<w:ind w:left="${bl.indL || 0}"${bl.hang ? ` w:hanging="${bl.hang}"` : ''}/>`;
   pp += `<w:jc w:val="${bl.jc === 'center' ? 'center' : bl.jc === 'left' ? 'left' : 'thaiDistribute'}"/>`;
@@ -910,26 +1119,51 @@ function mastheadXml() {
     `<w:tc><w:tcPr><w:tcW w:w="6101" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:keepNext/><w:spacing w:after="0" w:line="700" w:lineRule="exact"/><w:ind w:left="-2970" w:right="-112"/><w:jc w:val="center"/></w:pPr>${runXml(B('บันทึกข้อความ', { sz: 58 }))}</w:p></w:tc>` +
     `</w:tr></w:tbl>`;
 }
-function documentXml(blocks) {
+// ตาราง วยส.๑๑: ไม่มีเส้นบน/ข้าง มีเส้นใต้ทุกแถว เส้นแบ่งกลางเฉพาะแถวที่มี ๒ ช่อง
+function v11TableXml(rows) {
+  const W = V11.TBL, H = W / 2;
+  const bd = (side, on) => `<w:${side} w:val="${on ? 'single' : 'none'}" w:sz="${on ? 4 : 0}" w:space="0" w:color="${on ? '000000' : 'auto'}"/>`;
+  let x = `<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/><w:tblInd w:w="0" w:type="dxa"/><w:tblBorders>` +
+    bd('top', 0) + bd('left', 0) + bd('bottom', 1) + bd('right', 0) + bd('insideH', 1) + bd('insideV', 0) +
+    `</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="${V11.CELL_PAD}" w:type="dxa"/><w:right w:w="${V11.CELL_PAD}" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr>` +
+    `<w:tblGrid><w:gridCol w:w="${H}"/><w:gridCol w:w="${H}"/></w:tblGrid>`;
+  for (const row of rows) {
+    x += `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${V11.ROW_H}" w:hRule="atLeast"/></w:trPr>`;
+    row.forEach((c, i) => {
+      const one = row.length === 1;
+      x += `<w:tc><w:tcPr><w:tcW w:w="${one ? W : H}" w:type="dxa"/>${one ? '<w:gridSpan w:val="2"/>' : ''}` +
+        `${!one && i === 0 ? `<w:tcBorders>${bd('right', 1)}</w:tcBorders>` : ''}<w:vAlign w:val="center"/></w:tcPr>${paraXml(c)}</w:tc>`;
+    });
+    x += '</w:tr>';
+  }
+  return x + '</w:tbl>';
+}
+function documentXml(blocks, v11) {
   const body = blocks.map(bl => {
     if (bl.type === 'masthead') return mastheadXml();
     if (bl.type === 'group') return bl.items.map((it, i) => paraXml(it, i < bl.items.length - 1)).join('');
+    if (bl.type === 'v11table') return v11TableXml(bl.rows);
     return paraXml(bl);
   }).join('');
+  const sect = v11
+    ? `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="709" w:left="1440" w:header="709" w:footer="425" w:gutter="0"/></w:sectPr>`
+    : `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:headerReference w:type="first" r:id="rIdH2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="851" w:right="1134" w:bottom="709" w:left="1701" w:header="567" w:footer="425" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/><w:titlePg/></w:sectPr>`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document ${W_NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:headerReference w:type="first" r:id="rIdH2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="851" w:right="1134" w:bottom="1134" w:left="1701" w:header="567" w:footer="567" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/><w:titlePg/></w:sectPr></w:body></w:document>`;
+<w:document ${W_NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}${sect}</w:body></w:document>`;
 }
-function docxFiles(blocks) {
+function docxFiles(blocks, v11) {
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const hdrRun = t => `<w:r><w:rPr>${FONT}<w:sz w:val="32"/><w:szCs w:val="32"/><w:cs/></w:rPr>${t}</w:r>`;
   return {
     '[Content_Types].xml': X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/header2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>',
     '_rels/.rels': X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
     'word/_rels/document.xml.rels': X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdSt" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSe" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rIdImg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/garuda.png"/><Relationship Id="rIdH1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdH2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header2.xml"/></Relationships>',
-    'word/document.xml': documentXml(blocks),
-    'word/styles.xml': X + `<w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr>${FONT}<w:sz w:val="32"/><w:szCs w:val="32"/><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="th-TH"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/><w:unhideWhenUsed/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`,
+    'word/document.xml': documentXml(blocks, v11),
+    'word/styles.xml': X + `<w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr>${FONT}<w:sz w:val="32"/><w:szCs w:val="32"/><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="th-TH"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:widowControl w:val="0"/><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/><w:unhideWhenUsed/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`,
     'word/settings.xml': X + `<w:settings ${W_NS}><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat><w:themeFontLang w:val="en-US" w:bidi="th-TH"/></w:settings>`,
-    'word/header1.xml': X + `<w:hdr ${W_NS}><w:p><w:pPr><w:spacing w:after="120" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>${hdrRun('<w:t xml:space="preserve">- </w:t>')}${hdrRun('<w:fldChar w:fldCharType="begin"/>')}${hdrRun('<w:instrText xml:space="preserve"> PAGE </w:instrText>')}${hdrRun('<w:fldChar w:fldCharType="separate"/>')}${hdrRun('<w:t>๒</w:t>')}${hdrRun('<w:fldChar w:fldCharType="end"/>')}${hdrRun('<w:t xml:space="preserve"> -</w:t>')}</w:p></w:hdr>`,
+    'word/header1.xml': v11
+      ? X + `<w:hdr ${W_NS}><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="right"/></w:pPr>${hdrRun('<w:t xml:space="preserve">แบบ วยส. ๑๑</w:t>')}</w:p></w:hdr>`
+      : X + `<w:hdr ${W_NS}><w:p><w:pPr><w:spacing w:after="120" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>${hdrRun('<w:t xml:space="preserve">- </w:t>')}${hdrRun('<w:fldChar w:fldCharType="begin"/>')}${hdrRun('<w:instrText xml:space="preserve"> PAGE </w:instrText>')}${hdrRun('<w:fldChar w:fldCharType="separate"/>')}${hdrRun('<w:t>๒</w:t>')}${hdrRun('<w:fldChar w:fldCharType="end"/>')}${hdrRun('<w:t xml:space="preserve"> -</w:t>')}</w:p></w:hdr>`,
     'word/header2.xml': X + `<w:hdr ${W_NS}><w:p><w:pPr><w:spacing w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p></w:hdr>`,
     'word/media/garuda.png': Uint8Array.from(atob(GARUDA_B64), c => c.charCodeAt(0))
   };
@@ -968,10 +1202,14 @@ function zip(files) {
   return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
 }
 
+function makeDocx() {
+  const view = curView();
+  return zip(docxFiles(view.build(state), view === VIEWS.v11));
+}
 function downloadDocx() {
-  const blob = zip(docxFiles(buildDoc(state)));
+  const blob = makeDocx();
   const safe = s => String(s || '').replace(/[\\/:*?"<>|]+/g, '-').trim();
-  const name = `วยส12_คดี${safe(state.caseNo) || 'ใหม่'}-${safe(state.caseYear)}.docx`;
+  const name = `${curView().file}_คดี${safe(state.caseNo) || 'ใหม่'}-${safe(state.caseYear)}.docx`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name;
   document.body.append(a); a.click();
