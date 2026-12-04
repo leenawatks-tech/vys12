@@ -723,7 +723,8 @@ function buildDoc(s) {
   P([B('๑๐.๑'), TAB, R(s.purpose !== '' && PURPOSES[+s.purpose] ? PURPOSES[+s.purpose] : '')], Object.assign({ before: 120 }, SUB));
 
   P([B('๑๑. โดยมอบหมายให้'), R(' ' + joinName(s.courier.rank, s.courier.name) + ' '), B('ตำแหน่ง'), R(' ' + N(s.courier.pos) + ' '),
-    B('เลขบัตรประจำตัวประชาชน'), R(' ' + N(s.courier.id) + ' '), R('เป็นผู้นำส่งยาเสพติดของกลาง')],
+    B('เลขบัตรประจำตัวประชาชน'), R(' '), R(N(s.courier.id), { nb: true }), R(' '),   // nb = เลขบัตรห้ามตัดข้ามบรรทัด
+    R('เป็นผู้นำส่งยาเสพติดของกลาง')],
     Object.assign({ keepNext: true }, ITEM));      // ไม่ให้ส่วนลงชื่อขึ้นหน้าใหม่อยู่ลำพัง
 
   // ส่วนลงชื่อ + มุมซ้ายล่าง (ไม่แยกหน้า)
@@ -767,6 +768,7 @@ function paraEl(bl) {
     const sp = document.createElement('span');
     if (r.b) sp.className = 'b';
     if (r.sz && r.sz !== 32 && r.sz !== bl.sz) sp.style.fontSize = (r.sz / 2) + 'pt';
+    if (r.nb) sp.style.whiteSpace = 'nowrap';   // ทั้งก้อนอยู่บรรทัดเดียว ถ้าไม่พอให้ขึ้นบรรทัดใหม่ทั้งก้อน
     sp.textContent = r.t;
     target.append(sp);
   }
@@ -882,7 +884,11 @@ const xesc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,
 function runXml(r, sp, psz) {
   if (r.tab) return '<w:r><w:tab/></w:r>';
   const sz = r.sz || psz || 32;
-  return `<w:r><w:rPr>${FONT}${r.b ? '<w:b/><w:bCs/>' : ''}${sp ? `<w:spacing w:val="${sp}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:cs/></w:rPr><w:t xml:space="preserve">${xesc(r.t)}</w:t></w:r>`;
+  // nb: เว้นวรรคเป็น no-break space และขีดเป็น non-breaking hyphen เพื่อไม่ให้ Word ตัดขึ้นบรรทัดใหม่กลางเลข
+  const body = r.nb
+    ? r.t.replace(/ /g, ' ').split('-').map(x => `<w:t xml:space="preserve">${xesc(x)}</w:t>`).join('<w:noBreakHyphen/>')
+    : `<w:t xml:space="preserve">${xesc(r.t)}</w:t>`;
+  return `<w:r><w:rPr>${FONT}${r.b ? '<w:b/><w:bCs/>' : ''}${sp ? `<w:spacing w:val="${sp}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:cs/></w:rPr>${body}</w:r>`;
 }
 function paraXml(bl, keepNext) {
   const sz = bl.sz || 32;
