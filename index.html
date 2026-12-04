@@ -729,7 +729,7 @@ function buildDoc(s) {
   // ส่วนลงชื่อ + มุมซ้ายล่าง (ไม่แยกหน้า)
   const g = [];
   const G = (runs, o) => g.push(Object.assign({ type: 'p', runs: cleanRuns(runs) }, o));
-  G([], {}); G([], {});
+  G([], {});                                     // เว้น ๑ บรรทัดก่อนลงชื่อ
   G([R('ลงชื่อ')], { indL: 4820, jc: 'left' });
   G([R('(' + (s.signer.name ? s.signer.name : ' '.repeat(44)) + ')')], { indL: 4253, jc: 'center' });
   G([R('ตำแหน่ง ' + N(s.signer.pos))], { indL: 4253, jc: 'center' });
