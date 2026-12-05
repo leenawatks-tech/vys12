@@ -1111,7 +1111,7 @@ function layoutV11(s, P, f, sig, bar) {
   const officers = s.accusers.map(a => joinName(a.prefix === '__custom' ? a.custom : a.prefix, a.name)).filter(Boolean).join(' และ ');
   const ITEMS = {
     1: dateCell,
-    2: (t, rt) => cell('๒.', 'สังกัดพนักงานสอบสวน', s.station ? s.station + ' ภ.จว.เลย' : '', t, rt),
+    2: (t, rt) => cell('๒.', 'สังกัดพนักงานสอบสวน', s.station || '', t, rt),   // ผู้ใช้ให้ตัด "ภ.จว.เลย" ออก
     3: (t, rt) => cell('๓.', 'เลขคดี', s.caseNo ? N(`${s.caseNo}/${s.caseYear}`) : '', t, rt),
     4: (t, rt) => cell('๔.', 'ยึดทรัพย์เลขที่', (s.seizeA || s.seizeB) ? N(`${s.seizeA}/${s.seizeB}`) : '', t, rt),
     5: (t, rt) => (names.length > 1 ? subList('๕.', 'ชื่อผู้ต้องหา', names.map(n => [nameRun(n)]), sigGap)
