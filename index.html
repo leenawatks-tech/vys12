@@ -547,7 +547,8 @@ function fillStatic() {
   const pad2 = n => String(n).padStart(2, '0');
   $('#f-incH').innerHTML = opt('', 'ชั่วโมง') + Array.from({ length: 24 }, (_, i) => opt(pad2(i))).join('');
   $('#f-incM').innerHTML = opt('', 'นาที') + Array.from({ length: 60 }, (_, i) => opt(pad2(i))).join('');
-  $('#f-v11size').innerHTML =Object.entries(V11_SIZES).map(([k, z]) => opt(k, z.label)).join('');
+  $('#f-v11size').innerHTML = Object.entries(V11_GROUPS).map(([g, name]) => `<optgroup label="${esc(name)}">` +
+    Object.entries(V11_SIZES).filter(([, z]) => z.grp === g).map(([k, z]) => opt(k, z.label)).join('') + '</optgroup>').join('');
   for (const box of $$('[data-date]')) {
     const k = box.dataset.date;
     const years = []; for (let y = BE + 1; y >= BE - 10; y--) years.push(y);
@@ -960,13 +961,43 @@ function buildDoc(s) {
 // style: tpl = ระยะเลขข้อแบบต้นแบบ A4, compact = ชิดซ้ายเพื่อประหยัดที่ · layout: วางข้อเป็นคู่ซ้าย-ขวาแค่ไหน
 // T ต้อง ≥ hd + ความสูงบรรทัดหัวกระดาษที่ 16 pt (0.75 ซม.) ไม่งั้น Word ดันเนื้อความลง
 const V11_MIN_PT = 14;
-const V11_SIZES = {
-  A3: { label: 'A3 (297 × 420 มม.)', short: 'A3', W: 297, H: 420, T: 3.6, B: 1.77, L: 3.6, R: 3.6, hd: 1.77, font: 22, pad: 0.27, style: 'tpl', rowMax: 2.72, gap: 1, layout: 'stack' },
-  A4: { label: 'A4 (210 × 297 มม.)', short: 'A4', W: 210, H: 297, T: 2.54, B: 1.25, L: 2.54, R: 2.54, hd: 1.25, font: 16, pad: 0.19, style: 'tpl', rowMax: 1.924, gap: 1, layout: 'stack' },
-  A5: { label: 'A5 แนวนอน (210 × 148 มม.)', short: 'A5 แนวนอน', W: 210, H: 148, T: 1.6, B: 0.8, L: 1.5, R: 1.5, hd: 0.7, font: 16, pad: 0.15, style: 'compact', rowMax: 1.9, gap: 0.5, layout: 'wide' },
-  A6: { label: 'A6 แนวนอน (148 × 105 มม.)', short: 'A6 แนวนอน', W: 148, H: 105, T: 1.2, B: 0.45, L: 0.8, R: 0.8, hd: 0.35, font: 16, pad: 0.1, style: 'compact', rowMax: 1.3, gap: 0.2, vp: 0.01, layout: 'wideTop' },
-  DL: { label: '210 × 99 มม. แนวนอน', short: '210 × 99 มม.', W: 210, H: 99, T: 1.2, B: 0.45, L: 1.0, R: 1.0, hd: 0.35, font: 16, pad: 0.15, style: 'compact', rowMax: 1.3, gap: 0.25, layout: 'wide' },
-  B6: { label: 'B6 แนวนอน (176 × 125 มม.)', short: 'B6 แนวนอน', W: 176, H: 125, T: 1.35, B: 0.6, L: 1.2, R: 1.2, hd: 0.5, font: 16, pad: 0.12, style: 'compact', rowMax: 1.6, gap: 0.35, layout: 'wide' }
+// ขนาดที่เพิ่ม (ผู้ใช้ขอ ~๑๕ ขนาดมาตรฐานงานส่งจดหมาย/พัสดุ) คำนวณค่าจากแบบที่ทดสอบแล้ว:
+// แนวตั้ง (กว้างตั้งแต่ A4): ขอบ หัวกระดาษ ตัวอักษรเริ่มต้น ขยายตามความกว้างเทียบ A4 · ความสูงแถวสูงสุดขยายตามความสูง (สูตรนี้ได้ค่า A3 เดิมพอดี)
+const v11Tall = (grp, label, short, W, H) => {
+  const k = W / 210, c = v => +(v * k).toFixed(2);
+  return { grp, label, short, W, H, T: c(2.54), B: c(1.25), L: c(2.54), R: c(2.54), hd: c(1.25), font: Math.floor(16 * k),
+    pad: c(0.19), style: 'tpl', rowMax: +(1.924 * H / 297).toFixed(2), gap: 1, layout: 'stack' };
+};
+// เล็กกว่า A4 = แนวนอน ข้อคู่ซ้าย-ขวา (ผู้ใช้กำหนด): สูง ≥ ๑๓.๕ ซม. ใช้ค่าแบบ A5 · เตี้ยกว่านั้นใช้ค่าแบบ 210 × 99
+// กว้างไม่ถึง ๑๗ ซม. ใช้ค่าแบบ A6 (วันที่เต็มบรรทัด)
+const v11Wide = (grp, label, short, W, H) => Object.assign({ grp, label, short, W, H, font: 16, style: 'compact' }, H >= 135
+  ? { T: 1.6, B: 0.8, L: 1.5, R: 1.5, hd: 0.7, pad: 0.15, rowMax: +(1.9 * H / 148).toFixed(2), gap: 0.5, layout: 'wide' }
+  : W >= 170
+    ? { T: 1.2, B: 0.45, L: 1.0, R: 1.0, hd: 0.35, pad: 0.15, rowMax: 1.3, gap: 0.25, layout: 'wide' }
+    : { T: 1.2, B: 0.45, L: 0.8, R: 0.8, hd: 0.35, pad: 0.1, rowMax: 1.3, gap: 0.2, vp: 0.01, layout: 'wideTop' });
+const V11_GROUPS = { paper: 'กระดาษ', env: 'ซองจดหมาย / ซองเอกสาร', label: 'ใบปะหน้าพัสดุ' };
+const V11_SIZES = {      // ลำดับในรายการเลือก = ลำดับที่เขียนไว้ (ใหญ่ → เล็ก ในแต่ละกลุ่ม)
+  A3: { grp: 'paper', label: 'A3 (297 × 420 มม.)', short: 'A3', W: 297, H: 420, T: 3.6, B: 1.77, L: 3.6, R: 3.6, hd: 1.77, font: 22, pad: 0.27, style: 'tpl', rowMax: 2.72, gap: 1, layout: 'stack' },
+  Legal: v11Tall('paper', 'Legal (8½ × 14 นิ้ว · 216 × 356 มม.)', 'Legal', 216, 356),
+  F14: v11Tall('paper', 'F14 / Folio (8½ × 13 นิ้ว · 216 × 330 มม.)', 'F14', 216, 330),
+  Letter: v11Tall('paper', 'Letter (8½ × 11 นิ้ว · 216 × 279 มม.)', 'Letter', 216, 279),
+  A4: { grp: 'paper', label: 'A4 (210 × 297 มม.)', short: 'A4', W: 210, H: 297, T: 2.54, B: 1.25, L: 2.54, R: 2.54, hd: 1.25, font: 16, pad: 0.19, style: 'tpl', rowMax: 1.924, gap: 1, layout: 'stack' },
+  A5: { grp: 'paper', label: 'A5 แนวนอน (210 × 148 มม.)', short: 'A5 แนวนอน', W: 210, H: 148, T: 1.6, B: 0.8, L: 1.5, R: 1.5, hd: 0.7, font: 16, pad: 0.15, style: 'compact', rowMax: 1.9, gap: 0.5, layout: 'wide' },
+  HalfLetter: v11Wide('paper', 'Half Letter แนวนอน (8½ × 5½ นิ้ว · 216 × 140 มม.)', 'Half Letter แนวนอน', 216, 140),
+  B6: { grp: 'paper', label: 'B6 แนวนอน (176 × 125 มม.)', short: 'B6 แนวนอน', W: 176, H: 125, T: 1.35, B: 0.6, L: 1.2, R: 1.2, hd: 0.5, font: 16, pad: 0.12, style: 'compact', rowMax: 1.6, gap: 0.35, layout: 'wide' },
+  DL: { grp: 'paper', label: '210 × 99 มม. แนวนอน (A4 แบ่ง ๓)', short: '210 × 99 มม.', W: 210, H: 99, T: 1.2, B: 0.45, L: 1.0, R: 1.0, hd: 0.35, font: 16, pad: 0.15, style: 'compact', rowMax: 1.3, gap: 0.25, layout: 'wide' },
+  A6: { grp: 'paper', label: 'A6 แนวนอน (148 × 105 มม.)', short: 'A6 แนวนอน', W: 148, H: 105, T: 1.2, B: 0.45, L: 0.8, R: 0.8, hd: 0.35, font: 16, pad: 0.1, style: 'compact', rowMax: 1.3, gap: 0.2, vp: 0.01, layout: 'wideTop' },
+  C3: v11Tall('env', 'ซอง C3 (324 × 458 มม.)', 'ซอง C3', 324, 458),
+  B4E: v11Tall('env', 'ซอง B4 (250 × 353 มม.)', 'ซอง B4', 250, 353),
+  C4: v11Tall('env', 'ซอง C4 ใส่ A4 ไม่พับ (229 × 324 มม.)', 'ซอง C4', 229, 324),
+  B5E: v11Wide('env', 'ซอง B5 แนวนอน (250 × 176 มม.)', 'ซอง B5 แนวนอน', 250, 176),
+  C5: v11Wide('env', 'ซอง C5 แนวนอน (229 × 162 มม.)', 'ซอง C5 แนวนอน', 229, 162),
+  E10: v11Wide('env', 'ซอง #10 แนวนอน (9½ × 4⅛ นิ้ว · 241 × 105 มม.)', 'ซอง #10 แนวนอน', 241, 105),
+  C65: v11Wide('env', 'ซอง C6/C5 แนวนอน (229 × 114 มม.)', 'ซอง C6/C5 แนวนอน', 229, 114),
+  DLE: v11Wide('env', 'ซอง DL แนวนอน (220 × 110 มม.)', 'ซอง DL แนวนอน', 220, 110),
+  C6: v11Wide('env', 'ซอง C6 แนวนอน (162 × 114 มม.)', 'ซอง C6 แนวนอน', 162, 114),
+  L180: v11Wide('label', 'ใบปะหน้าพัสดุ 100 × 180 มม. แนวนอน', 'ใบปะหน้า 100 × 180 แนวนอน', 180, 100),
+  L150: v11Wide('label', 'ใบปะหน้าพัสดุ 100 × 150 มม. (4 × 6 นิ้ว) แนวนอน', 'ใบปะหน้า 100 × 150 แนวนอน', 150, 100)
 };
 const V11_LAYOUT = {      // เลขข้อในแต่ละแถว (๒ ตัว = แบ่งซ้าย-ขวา)
   stack: [[1], [2], [3, 4], [5, 6], [7], [8], [9], [10], [11], [12]],              // ตามต้นแบบ
@@ -979,16 +1010,20 @@ const twMm = mm => Math.round(mm * 1440 / 25.4);
 
 function buildV11(s) {
   const P = V11_SIZES[(s.v11 || {}).size] || V11_SIZES.A4;
+  // ผู้ต้องหาหลายคน: เว้นที่ลงลายมือชื่อ ๖.x ให้สูงขึ้นก่อน ถ้าไม่พอแผ่นเดียวค่อยตัดที่เว้นออก แล้วจึงลดขนาดตัวอักษร
+  const sigs = s.suspects.filter(p => String(p.name || '').trim()).length > 1 ? [true, false] : [false];
   let blocks;
   for (let f = P.font; f >= V11_MIN_PT; f -= 1) {
-    blocks = layoutV11(s, P, f);
-    if (!blocks.geo.overflow) break;
+    for (const sig of sigs) {
+      blocks = layoutV11(s, P, f, sig);
+      if (!blocks.geo.overflow) return blocks;
+    }
   }
   return blocks;
 }
 
 // สร้างฉลากที่ขนาดตัวอักษร f แล้ววัดความสูงจริงในหน้าเว็บ (ซ่อนไว้) เพื่อตั้งความสูงแถวให้พอดีแผ่นเดียว
-function layoutV11(s, P, f) {
+function layoutV11(s, P, f, sig) {
   const N = v => (s.thaiDigits ? thai(v) : String(v ?? ''));
   const SZ = Math.round(f * 2), em = f * 20;                       // ขนาดเป็นครึ่งพอยต์ / ๑ em เป็น twip
   const r = (t, o) => R(t, Object.assign({ sz: SZ }, o));
@@ -1017,13 +1052,22 @@ function layoutV11(s, P, f) {
   const cell = (no, label, value, two, right) => ({ paras: [
     P1([r(no), TAB, r(label + ' '), r(noDots(value))], { hang: hangFor(no) })] });
   // ข้อ ๙ / ๑๐: ยาเสพติดหลายรายการ → ข้อย่อย ๙.๑ ๙.๒ … บรรทัดละรายการ
-  const listCell = (no, label, values, two, right) => {
-    if (values.length <= 1) return cell(no, label, values[0] || '', two, right);
+  // หัวข้อ + ข้อย่อย (เลขข้อย่อยตรงแนวหัวข้อ) — list = runs ของแต่ละข้อย่อย ([] = เว้นว่างไว้ลงลายมือชื่อ)
+  // before = เว้นเหนือข้อย่อยแต่ละข้อ (ใช้กับ ๕.x และ ๖.x เท่ากัน บรรทัดจึงตรงกันซ้าย-ขวา)
+  const subList = (no, label, list, before = 0) => {
     const paras = [P1([r(no), TAB, r(label)], { hang: hangFor(no) })];
-    values.forEach((val, i) => paras.push(P1([r(no + thai(i + 1)), TAB, r(noDots(val))],
-      { indL: lab + subW, hang: subW, tabAt: lab + subW })));
+    list.forEach((runs, i) => paras.push(P1([r(no + thai(i + 1)), TAB, ...runs],
+      { indL: lab + subW, hang: subW, tabAt: lab + subW, before })));
     return { paras };
   };
+  const sigGap = sig ? Math.round(0.3 * em * 1.331) : 0;   // ~๐.๓ บรรทัด → ช่องลงลายมือชื่อสูงราว ๑ ซม. ที่ 16 pt
+  const listCell = (no, label, values, two, right) => (values.length <= 1
+    ? cell(no, label, values[0] || '', two, right)
+    : subList(no, label, values.map(val => [r(noDots(val))])));
+  // ข้อ ๕ / ๖ (ผู้ใช้กำหนด): ผู้ต้องหาตั้งแต่ ๒ คน → ๕.๑ ๕.๒ … (ไม่ใช้คำว่า "และ") และข้อ ๖ มีข้อย่อยจำนวนเท่ากัน
+  // ชื่อ-นามสกุลแต่ละคนอยู่บรรทัดเดียวกันเสมอ (nb: ถ้าที่เหลือในบรรทัดไม่พอ ขึ้นบรรทัดใหม่ทั้งชื่อ)
+  const names = s.suspects.map(p => noDots(String(p.name || '').replace(/\s+/g, ' '))).filter(Boolean);
+  const nameRun = t => r(t, { nb: true });
   // ข้อ ๑ วันที่ … เดือน … พ.ศ. … — ส่วนที่เลือกแล้วพิมพ์เป็นข้อความต่อกัน ส่วนที่ไม่เลือกเว้นที่ว่าง (ไม่มีจุด)
   // กว้างตามต้นแบบไว้เขียนด้วยมือ ย่อได้ถ้าช่องแคบ
   const dateCell = (two, right) => {
@@ -1055,8 +1099,10 @@ function layoutV11(s, P, f) {
     2: (t, rt) => cell('๒.', 'สังกัดพนักงานสอบสวน', s.station ? s.station + ' ภ.จว.เลย' : '', t, rt),
     3: (t, rt) => cell('๓.', 'เลขคดี', s.caseNo ? N(`${s.caseNo}/${s.caseYear}`) : '', t, rt),
     4: (t, rt) => cell('๔.', 'ยึดทรัพย์เลขที่', (s.seizeA || s.seizeB) ? N(`${s.seizeA}/${s.seizeB}`) : '', t, rt),
-    5: (t, rt) => cell('๕.', 'ชื่อผู้ต้องหา', s.suspects.map(p => p.name.trim()).filter(Boolean).join(' และ '), t, rt),
-    6: (t, rt) => cell('๖.', 'ลายมือชื่อผู้ต้องหา', '', t, rt),
+    5: (t, rt) => (names.length > 1 ? subList('๕.', 'ชื่อผู้ต้องหา', names.map(n => [nameRun(n)]), sigGap)
+      : { paras: [P1([r('๕.'), TAB, r('ชื่อผู้ต้องหา '), nameRun(names[0] || '')], { hang: hangFor('๕.') })] }),
+    6: (t, rt) => (names.length > 1 ? subList('๖.', 'ลายมือชื่อผู้ต้องหา', names.map(() => []), sigGap)
+      : cell('๖.', 'ลายมือชื่อผู้ต้องหา', '', t, rt)),
     7: (t, rt) => cell('๗.', 'ชื่อเจ้าพนักงานผู้จับหรือผู้ยึด', officers, t, rt),
     8: (t, rt) => cell('๘.', 'ลายมือชื่อเจ้าพนักงานผู้จับหรือผู้ยึด', '', t, rt),
     9: (t, rt) => listCell('๙.', 'ลักษณะยาเสพติด เป็น', items, t, rt),      // ผู้ใช้ให้ตัดวงเล็บ (ระบุ เช่น …) ออก
@@ -1089,7 +1135,19 @@ function layoutV11(s, P, f) {
     const room = p.offsetWidth - parseFloat(getComputedStyle(p).paddingRight || 0) - el.offsetLeft;
     if (room < 0.1 * parseFloat(getComputedStyle(p).fontSize) && el.__run) { el.__run.wrap = true; wrapped = true; }
   }
+  // ชื่อผู้ต้องหา (nb) ที่บนจอขึ้นบรรทัดใหม่ทั้งชื่อ: Word ตัดคำไทยกลางชื่อได้ จึงใส่ตัวขึ้นบรรทัดใหม่ก่อนชื่อให้ตรงกัน
+  for (const el of tbEl.querySelectorAll('.nb')) {
+    const prev = el.previousElementSibling, run = el.__run;
+    if (!prev || !run || run.wrap || !el.textContent) continue;
+    const pr = prev.getClientRects(), lh = parseFloat(getComputedStyle(el).fontSize);
+    if (pr.length && el.getBoundingClientRect().top - pr[pr.length - 1].top > 0.5 * lh) { run.wrap = true; wrapped = true; }
+  }
   if (wrapped) [tEl, tbEl] = measure();
+  // ชื่อยาวเกินความกว้างบรรทัด (อยู่บรรทัดเดียวไม่ได้) → นับเป็นล้นแผ่น ระบบจะลดขนาดตัวอักษรลง
+  const tooWide = [...tbEl.querySelectorAll('.nb')].some(el => {
+    const p = el.closest('.p');
+    return el.getBoundingClientRect().right > p.getBoundingClientRect().right - parseFloat(getComputedStyle(p).paddingRight || 0) + 1;
+  });
   const titleTw = Math.ceil((tEl.offsetHeight + parseFloat(getComputedStyle(tEl).marginBottom)) * 15);
   const vpad = Math.round((P.vp != null ? P.vp : P.style === 'tpl' ? 0.08 : 0.04) * em);   // ช่องว่างบน-ล่างขั้นต่ำในแถว
   const nat = [...tbEl.children].map(el => Math.ceil(el.offsetHeight * 15) + 2 * vpad);
@@ -1103,7 +1161,7 @@ function layoutV11(s, P, f) {
     T = lo;
   }
   rows.forEach((row, i) => { row.h = Math.max(nat[i], T); });
-  blocks.geo = Object.assign({}, P, { font: f, sz: SZ, overflow: nat.reduce((a, b) => a + b, 0) > avail });
+  blocks.geo = Object.assign({}, P, { font: f, sz: SZ, overflow: tooWide || nat.reduce((a, b) => a + b, 0) > avail });
   return blocks;
 }
 
@@ -1158,7 +1216,10 @@ function paraEl(bl) {
     if (r.b) sp.className = 'b';
     if (r.u) sp.classList.add('u');
     if (r.sz && r.sz !== 32 && r.sz !== bl.sz) sp.style.fontSize = (r.sz / 2) + 'pt';
-    if (r.nb) sp.style.whiteSpace = 'nowrap';   // ทั้งก้อนอยู่บรรทัดเดียว ถ้าไม่พอให้ขึ้นบรรทัดใหม่ทั้งก้อน
+    if (r.nb) {                                  // ทั้งก้อนอยู่บรรทัดเดียว ถ้าไม่พอให้ขึ้นบรรทัดใหม่ทั้งก้อน
+      if (r.wrap) target.append(document.createElement('br'));   // ตรงกับ <w:br/> ใน Word (ตั้งใน layoutV11)
+      sp.style.whiteSpace = 'nowrap'; sp.classList.add('nb'); sp.__run = r;
+    }
     sp.textContent = r.t;
     target.append(sp);
   }
@@ -1339,7 +1400,8 @@ function runXml(r, sp, psz) {
   const body = r.nb
     ? r.t.replace(/ /g, ' ').split('-').map(x => `<w:t xml:space="preserve">${xesc(x)}</w:t>`).join('<w:noBreakHyphen/>')
     : `<w:t xml:space="preserve">${xesc(r.t)}</w:t>`;
-  return `<w:r><w:rPr>${FONT}${r.b ? '<w:b/><w:bCs/>' : ''}${r.u ? '<w:u w:val="single"/>' : ''}${sp ? `<w:spacing w:val="${sp}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:cs/></w:rPr>${body}</w:r>`;
+  const brR = r.nb && r.wrap ? `<w:r><w:rPr>${FONT}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:br/></w:r>` : '';
+  return brR + `<w:r><w:rPr>${FONT}${r.b ? '<w:b/><w:bCs/>' : ''}${r.u ? '<w:u w:val="single"/>' : ''}${sp ? `<w:spacing w:val="${sp}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:cs/></w:rPr>${body}</w:r>`;
 }
 function paraXml(bl, keepNext) {
   const sz = bl.sz || 32;
