@@ -288,7 +288,11 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
 
   <section class="card">
     <h2><span class="no">๕</span>ข้อกล่าวหา</h2>
-    <div class="field"><textarea data-k="charge" rows="3" aria-label="ข้อกล่าวหา"></textarea></div>
+    <div id="charges"></div>
+    <div class="adder">
+      <button class="btn line small" type="button" id="addCharge">+ เพิ่มข้อกล่าวหา</button>
+      <div class="hint">มีหลายข้อกล่าวหา เอกสารจะแยกเป็นข้อ ๕.๑ ๕.๒ … ให้เอง</div>
+    </div>
   </section>
 
   <section class="card">
@@ -483,7 +487,7 @@ function defaultState() {
     caseNo: '', caseYear: String(BE), seizeA: '', seizeB: '',
     suspects: [newSuspect()],
     incDate: { d: '', m: '', y: '' },
-    place: '', accusers: [newAccuser()], charge: '',
+    place: '', accusers: [newAccuser()], charges: [''],   // ข้อ ๕ มีได้หลายข้อกล่าวหา
     inv: { rank: '', name: '', pos: '' },
     facts: '', foundAt: '', drugs: [''], purpose: '',
     courier: { mode: '', rank: '', name: '', pos: '', id: '' },   // mode: 'self' = พงส.ส่งเอง (ไม่มีข้อ ๑๑) / 'assign' = มอบหมายผู้นำส่ง
@@ -505,6 +509,8 @@ function loadState() {
         else if (st[k] && typeof st[k] === 'object') Object.assign(st[k], saved[k] || {});
         else st[k] = saved[k];
       }
+      // ร่างเก่าเก็บข้อกล่าวหาเป็นข้อความเดียว (charge)
+      if (!Array.isArray(saved.charges) && typeof saved.charge === 'string' && saved.charge) st.charges = [saved.charge];
     }
   } catch (e) { /* ไม่มีที่เก็บ หรือข้อมูลเสีย: เริ่มใหม่ */ }
   st.suspects = st.suspects.map(p => Object.assign(newSuspect(), p));
@@ -618,6 +624,14 @@ function renderAccusers() {
     </div>`).join('');
 }
 
+function renderCharges() {
+  const many = state.charges.length > 1;
+  $('#charges').innerHTML = state.charges.map((c, i) => `
+    <div class="field">
+      ${many ? `<div class="row" style="justify-content:space-between"><span class="lbl">ข้อกล่าวหาที่ ${thai(i + 1)} (๕.${thai(i + 1)})</span><button class="icon-btn" type="button" data-del="charges" data-i="${i}">ลบ</button></div>` : ''}
+      <textarea rows="3" data-list="charges" data-i="${i}" aria-label="ข้อกล่าวหาที่ ${i + 1}">${esc(c)}</textarea>
+    </div>`).join('');
+}
 function renderDrugs() {
   const many = state.drugs.length > 1;
   $('#drugs').innerHTML = state.drugs.map((d, i) => `
@@ -653,7 +667,7 @@ function syncForm() {
     else if (!el.dataset.k.match(/\.d$/)) el.value = v ?? '';
   }
   refreshDays('docDate'); refreshDays('incDate'); refreshDays('v11Date');
-  renderSuspects(); renderAccusers(); renderDrugs(); updateEcho(); updateCourier();
+  renderSuspects(); renderAccusers(); renderCharges(); renderDrugs(); updateEcho(); updateCourier();
   $$('.docsw button').forEach(b => b.classList.toggle('on', b.dataset.view === state.view));
 }
 const invFull = () => joinName(state.inv.rank, state.inv.name);
@@ -689,7 +703,7 @@ function onField(e) {
     if (k === 'courier.mode') updateCourier();
   } else if (el.dataset.list) {
     const list = el.dataset.list, i = +el.dataset.i, f = el.dataset.f;
-    if (list === 'drugs') state.drugs[i] = el.value;
+    if (list === 'drugs' || list === 'charges') state[list][i] = el.value;
     else state[list][i][f] = el.value;
     if (list === 'suspects' && f === 'idType') {
       renderSuspects();
@@ -709,7 +723,7 @@ function bindUI() {
     const b = e.target.closest('[data-del]');
     if (!b) return;
     state[b.dataset.del].splice(+b.dataset.i, 1);
-    ({ suspects: renderSuspects, accusers: renderAccusers, drugs: renderDrugs })[b.dataset.del]();
+    ({ suspects: renderSuspects, accusers: renderAccusers, charges: renderCharges, drugs: renderDrugs })[b.dataset.del]();
     saveState(); scheduleRender();
   });
   $('#addSuspect').onclick = () => {
@@ -718,6 +732,10 @@ function bindUI() {
     $(`[data-list="suspects"][data-i="${state.suspects.length - 1}"][data-f="name"]`).focus();
   };
   $('#addAccuser').onclick = () => { state.accusers.push(newAccuser()); renderAccusers(); saveState(); scheduleRender(); };
+  $('#addCharge').onclick = () => {
+    state.charges.push(''); renderCharges(); saveState(); scheduleRender();
+    $(`[data-list="charges"][data-i="${state.charges.length - 1}"]`).focus();
+  };
   $('#addDrug').onclick = () => {
     state.drugs.push(''); renderDrugs(); saveState(); scheduleRender();
     $(`[data-list="drugs"][data-i="${state.drugs.length - 1}"]`).focus();
@@ -869,7 +887,17 @@ function buildDoc(s) {
   });
   P(r4, ITEM);
 
-  textItem([B('๕. ข้อกล่าวหา')], s.charge, ITEM);
+  // ๕. ข้อกล่าวหา: ข้อเดียวต่อท้ายหัวข้อ / หลายข้อแยกเป็น ๕.๑ ๕.๒ … แบบเดียวกับข้อ ๙
+  const charges = s.charges.length ? s.charges : [''];
+  if (charges.length === 1) textItem([B('๕. ข้อกล่าวหา')], charges[0], ITEM);
+  else {
+    P([B('๕. ข้อกล่าวหา')], Object.assign({ keepNext: true }, ITEM));
+    charges.forEach((c, i) => {
+      const ls = lines(c);
+      P([B('๕.' + thai(i + 1)), TAB, R(N(ls[0]))], Object.assign({ before: i === 0 ? 120 : 0 }, SUB));
+      for (const l of ls.slice(1)) P([R(N(l))], { indL: SUB.indL });
+    });
+  }
 
   P([B('๖. ชื่อพนักงานสอบสวน'), R(' ' + invFull() + ' '), B('ตำแหน่ง'), R(' ' + N(s.inv.pos))], ITEM);
 
