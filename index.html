@@ -139,6 +139,10 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
 /* วยส.๑๑ ฉลากปิดภาชนะ */
 /* ขนาดกระดาษ ขอบ และตัวอักษรของ วยส.๑๑ ตั้งเป็น inline style ตามขนาดที่เลือก (V11_SIZES) */
 .formno{position:absolute;font-family:'TH Sarabun New';line-height:1.331}
+/* วยส.๑๑ แบบประหยัดที่: ชื่อฉลากกึ่งกลางบรรทัดเดียวกับ "แบบ วยส. ๑๑" (ตรงกับแท็บกึ่งกลาง/ชิดขวาในหัวกระดาษ Word) */
+.formno.bar{text-align:center;white-space:nowrap}
+.formno.bar .bt{font-weight:700;text-decoration:underline;text-underline-offset:.12em}
+.formno.bar .fn{position:absolute;right:0;top:0}
 .v11r{display:flex;border-bottom:.5pt solid #000}
 .v11c{flex:1 1 0;min-width:0;display:flex;align-items:center}
 .v11r.two .v11c:first-child{border-right:.5pt solid #000}
@@ -665,6 +669,7 @@ function updateV11Info(geo) {
   el.textContent = geo.overflow
     ? `ข้อมูลยาวเกินกระดาษ ${geo.label} แผ่นเดียว แม้ใช้ตัวอักษร ๑๔ pt แล้ว — เลือกขนาดกระดาษที่ใหญ่ขึ้น หรือย่อข้อความให้สั้นลง`
     : `ตัวอักษรในฉลาก ${thai(pt)} pt (ระบบปรับให้พอดีแผ่นเดียว ไม่ต่ำกว่า ๑๔ pt)` +
+      (geo.titleBar && !geo.bar ? ' · ย้ายชื่อฉลากขึ้นไปบรรทัดเดียวกับ "แบบ วยส. ๑๑" เพื่อให้อยู่แผ่นเดียว' : '') +
       (geo.W > geo.H ? ' · ตอนพิมพ์ให้ตั้งกระดาษเป็นแนวนอน' : '');
 }
 function setView(v) {
@@ -997,8 +1002,10 @@ const V11_SIZES = {      // ลำดับในรายการเลือ�
   DLE: v11Wide('env', 'ซอง DL แนวนอน (220 × 110 มม.)', 'ซอง DL แนวนอน', 220, 110),
   C6: v11Wide('env', 'ซอง C6 แนวนอน (162 × 114 มม.)', 'ซอง C6 แนวนอน', 162, 114),
   L180: v11Wide('label', 'ใบปะหน้าพัสดุ 100 × 180 มม. แนวนอน', 'ใบปะหน้า 100 × 180 แนวนอน', 180, 100),
-  L150: v11Wide('label', 'ใบปะหน้าพัสดุ 100 × 150 มม. (4 × 6 นิ้ว) แนวนอน', 'ใบปะหน้า 100 × 150 แนวนอน', 150, 100)
+  // bar: ชื่อฉลากอยู่บรรทัดเดียวกับ "แบบ วยส. ๑๑" เสมอ (ผู้ใช้เสนอสำหรับ 100 × 150)
+  L150: Object.assign(v11Wide('label', 'ใบปะหน้าพัสดุ 100 × 150 มม. (4 × 6 นิ้ว) แนวนอน', 'ใบปะหน้า 100 × 150 แนวนอน', 150, 100), { bar: true })
 };
+const V11_TITLE = 'ฉลากปิดภาชนะยาเสพติดของกลาง';
 const V11_LAYOUT = {      // เลขข้อในแต่ละแถว (๒ ตัว = แบ่งซ้าย-ขวา)
   stack: [[1], [2], [3, 4], [5, 6], [7], [8], [9], [10], [11], [12]],              // ตามต้นแบบ
   narrow: [[1], [2], [3], [4], [5], [6], [7], [8], [9], [10], [11], [12]],         // กระดาษแคบ
@@ -1012,18 +1019,23 @@ function buildV11(s) {
   const P = V11_SIZES[(s.v11 || {}).size] || V11_SIZES.A4;
   // ผู้ต้องหาหลายคน: เว้นที่ลงลายมือชื่อ ๖.x ให้สูงขึ้นก่อน ถ้าไม่พอแผ่นเดียวค่อยตัดที่เว้นออก แล้วจึงลดขนาดตัวอักษร
   const sigs = s.suspects.filter(p => String(p.name || '').trim()).length > 1 ? [true, false] : [false];
+  // ผู้ใช้กำหนด: ฉลากต้องอยู่หน้าเดียว — ถ้าลดถึง ๑๔ pt แล้วยังล้น ย้ายชื่อฉลากขึ้นไปบรรทัดเดียวกับ "แบบ วยส. ๑๑"
+  // (ประหยัดราว ๑ บรรทัด) แล้วเริ่มไล่ขนาดตัวอักษรใหม่; ขนาดที่ตั้ง bar ไว้ใช้แบบนี้ตั้งแต่แรก
+  const bars = P.bar ? [true] : [false, true];
   let blocks;
-  for (let f = P.font; f >= V11_MIN_PT; f -= 1) {
-    for (const sig of sigs) {
-      blocks = layoutV11(s, P, f, sig);
-      if (!blocks.geo.overflow) return blocks;
+  for (const bar of bars) {
+    for (let f = P.font; f >= V11_MIN_PT; f -= 1) {
+      for (const sig of sigs) {
+        blocks = layoutV11(s, P, f, sig, bar);
+        if (!blocks.geo.overflow) return blocks;
+      }
     }
   }
   return blocks;
 }
 
 // สร้างฉลากที่ขนาดตัวอักษร f แล้ววัดความสูงจริงในหน้าเว็บ (ซ่อนไว้) เพื่อตั้งความสูงแถวให้พอดีแผ่นเดียว
-function layoutV11(s, P, f, sig) {
+function layoutV11(s, P, f, sig, bar) {
   const N = v => (s.thaiDigits ? thai(v) : String(v ?? ''));
   const SZ = Math.round(f * 2), em = f * 20;                       // ขนาดเป็นครึ่งพอยต์ / ๑ em เป็น twip
   const r = (t, o) => R(t, Object.assign({ sz: SZ }, o));
@@ -1111,10 +1123,10 @@ function layoutV11(s, P, f, sig) {
     12: (t, rt) => cell('๑๒.', 'ลายมือชื่อพนักงานสอบสวน', '', t, rt)
   };
   const rows = V11_LAYOUT[P.layout].map(ids => ({ h: 0, cells: ids.map((id, i) => ITEMS[id](ids.length > 1, i > 0)) }));
-  const title = { type: 'p', runs: [B('ฉลากปิดภาชนะยาเสพติดของกลาง', { u: true, sz: SZ })], jc: 'center', sz: SZ,
+  const title = { type: 'p', runs: [B(V11_TITLE, { u: true, sz: SZ })], jc: 'center', sz: SZ,
     after: Math.round(P.gap * em * 1.331) };
   const table = { type: 'v11table', rows, W, pad };
-  const blocks = [title, table];
+  const blocks = bar ? [table] : [title, table];   // bar: ชื่อฉลากไปอยู่ในหัวกระดาษ (วัดความสูงจากย่อหน้าชื่อเหมือนเดิม)
 
   // วัดความสูงจริง แล้วกระจายที่ว่างให้แถวสูงเท่ากัน (ไม่เกินความสูงแถวของต้นแบบ)
   let m = document.getElementById('v11measure');
@@ -1152,7 +1164,9 @@ function layoutV11(s, P, f, sig) {
   const vpad = Math.round((P.vp != null ? P.vp : P.style === 'tpl' ? 0.08 : 0.04) * em);   // ช่องว่างบน-ล่างขั้นต่ำในแถว
   const nat = [...tbEl.children].map(el => Math.ceil(el.offsetHeight * 15) + 2 * vpad);
   m.innerHTML = '';
-  const avail = twMm(P.H) - twCm(P.T) - twCm(P.B) - titleTw - 80;    // เผื่อ ~0.1 ซม. + ย่อหน้าปิดท้ายใน Word
+  // bar: หัวกระดาษเริ่มที่ hd สูง ๑ บรรทัด + ช่องว่างใต้ชื่อเท่าเดิม (+20 tw กัน Word ดันเนื้อความลง) แล้วตารางเริ่มทันที
+  const topTw = bar ? twCm(P.hd) + titleTw + 20 : twCm(P.T) + titleTw;
+  const avail = twMm(P.H) - topTw - twCm(P.B) - 80;    // เผื่อ ~0.1 ซม. + ย่อหน้าปิดท้ายใน Word
   const total = T => nat.reduce((a, h) => a + Math.max(h, T), 0);
   let T = twCm(P.rowMax);
   if (total(T) > avail) {
@@ -1161,7 +1175,8 @@ function layoutV11(s, P, f, sig) {
     T = lo;
   }
   rows.forEach((row, i) => { row.h = Math.max(nat[i], T); });
-  blocks.geo = Object.assign({}, P, { font: f, sz: SZ, overflow: tooWide || nat.reduce((a, b) => a + b, 0) > avail });
+  blocks.geo = Object.assign({}, P, { font: f, sz: SZ, overflow: tooWide || nat.reduce((a, b) => a + b, 0) > avail,
+    titleBar: !!bar, T: bar ? +((twCm(P.hd) + titleTw + 20) / 567).toFixed(4) : P.T });
   return blocks;
 }
 
@@ -1352,6 +1367,10 @@ function render() {
     if (g) {
       const h = document.createElement('div'); h.className = 'formno'; h.textContent = view.head;
       Object.assign(h.style, { top: g.hd + 'cm', right: g.R + 'cm', fontSize: g.font + 'pt' });
+      if (g.titleBar) {                         // ชื่อฉลากกึ่งกลาง + แบบ วยส. ๑๑ ชิดขวา ในบรรทัดเดียวกัน
+        h.className = 'formno bar'; h.style.left = g.L + 'cm';
+        h.innerHTML = `<span class="bt">${esc(V11_TITLE)}</span><span class="fn">${esc(view.head)}</span>`;
+      }
       pg.append(h);
       Object.assign(body.style, { left: g.L + 'cm', right: g.R + 'cm', top: g.T + 'cm',
         height: (pageHmm / 10 - g.T - g.B).toFixed(3) + 'cm' });
@@ -1470,6 +1489,7 @@ function documentXml(blocks, g) {
 function docxFiles(blocks, v11) {              // v11 = blocks.geo ของ วยส.๑๑ (ไม่มี = วยส.๑๒)
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const hsz = v11 ? v11.sz : 32;
+  const v11W = v11 ? twMm(v11.W) - twCm(v11.L) - twCm(v11.R) : 0;   // ความกว้างเนื้อความ (เท่ากับตาราง)
   const hdrRun = t => `<w:r><w:rPr>${FONT}<w:sz w:val="${hsz}"/><w:szCs w:val="${hsz}"/><w:cs/></w:rPr>${t}</w:r>`;
   return {
     '[Content_Types].xml': X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/header2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>',
@@ -1478,7 +1498,12 @@ function docxFiles(blocks, v11) {              // v11 = blocks.geo ของ ว
     'word/document.xml': documentXml(blocks, v11),
     'word/styles.xml': X + `<w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr>${FONT}<w:sz w:val="32"/><w:szCs w:val="32"/><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="th-TH"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:widowControl w:val="0"/><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/><w:unhideWhenUsed/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`,
     'word/settings.xml': X + `<w:settings ${W_NS}><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat><w:themeFontLang w:val="en-US" w:bidi="th-TH"/></w:settings>`,
-    'word/header1.xml': v11
+    'word/header1.xml': v11 && v11.titleBar      // ชื่อฉลากที่แท็บกึ่งกลาง + แบบ วยส. ๑๑ ที่แท็บชิดขวา (บรรทัดเดียวกัน)
+      ? X + `<w:hdr ${W_NS}><w:p><w:pPr><w:tabs><w:tab w:val="center" w:pos="${Math.round(v11W / 2)}"/><w:tab w:val="right" w:pos="${v11W}"/></w:tabs>` +
+        `<w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${hdrRun('<w:tab/>')}` +
+        `<w:r><w:rPr>${FONT}<w:b/><w:bCs/><w:u w:val="single"/><w:sz w:val="${hsz}"/><w:szCs w:val="${hsz}"/><w:cs/></w:rPr><w:t xml:space="preserve">${V11_TITLE}</w:t></w:r>` +
+        `${hdrRun('<w:tab/>')}${hdrRun('<w:t xml:space="preserve">แบบ วยส. ๑๑</w:t>')}</w:p></w:hdr>`
+      : v11
       ? X + `<w:hdr ${W_NS}><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="right"/></w:pPr>${hdrRun('<w:t xml:space="preserve">แบบ วยส. ๑๑</w:t>')}</w:p></w:hdr>`
       : X + `<w:hdr ${W_NS}><w:p><w:pPr><w:spacing w:before="${567 - V12_HDR}" w:after="120" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>${hdrRun('<w:t xml:space="preserve">- </w:t>')}${hdrRun('<w:fldChar w:fldCharType="begin"/>')}${hdrRun('<w:instrText xml:space="preserve"> PAGE </w:instrText>')}${hdrRun('<w:fldChar w:fldCharType="separate"/>')}${hdrRun('<w:t>๒</w:t>')}${hdrRun('<w:fldChar w:fldCharType="end"/>')}${hdrRun('<w:t xml:space="preserve"> -</w:t>')}</w:p></w:hdr>`,
     // หัวกระดาษหน้าแรกของ วยส.๑๒: แบบ วยส. ๑๒ ชิดขวา (วยส.๑๑ ไม่ได้ใช้ไฟล์นี้)
