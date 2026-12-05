@@ -76,7 +76,7 @@ input[disabled]{background:#f1f3f6;color:#8a93a3}
   cursor:pointer;background:#fff;font-size:19px;min-height:36px}
 .seg input{accent-color:var(--accent)}
 .seg label:has(input:checked){background:var(--accent-soft);border-color:var(--accent-2);color:var(--accent);font-weight:700}
-.seg.err{outline:2px solid var(--danger);outline-offset:3px;border-radius:12px}
+.seg.err,.opts.err{outline:2px solid var(--danger);outline-offset:3px;border-radius:12px}
 .opt{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-bottom:6px;cursor:pointer;background:#fff}
 .opt:has(input:checked){background:var(--accent-soft);border-color:var(--accent-2)}
 .opt input{margin-top:6px;accent-color:var(--accent)}
@@ -296,16 +296,23 @@ input[disabled]{background:#f1f3f6;color:#8a93a3}
   </section>
 
   <section class="card">
-    <h2><span class="no">๑๑</span>ผู้นำส่งยาเสพติดของกลาง</h2>
-    <div class="field">
-      <span class="lbl">โดยมอบหมายให้ (ยศ และ ชื่อ-สกุล)</span>
-      <div class="row">
-        <select data-k="courier.rank" id="f-courierRank" style="max-width:150px" aria-label="ยศ ผู้นำส่ง"></select>
-        <input type="text" class="grow" data-k="courier.name" aria-label="ชื่อ-สกุล ผู้นำส่ง" placeholder="ชื่อ-สกุล">
-      </div>
+    <h2><span class="no">๑๑</span>ผู้นำส่งยาเสพติดของกลาง <span class="req">*</span></h2>
+    <div class="opts" id="courierMode" role="radiogroup" aria-label="ผู้นำส่งยาเสพติดของกลาง">
+      <label class="opt"><input type="radio" name="courierMode" value="self" data-k="courier.mode"><span>๑. พนักงานสอบสวนส่งของกลางยาเสพติดเอง<br><small class="hint">ในเอกสารจะไม่มีข้อ ๑๑</small></span></label>
+      <label class="opt"><input type="radio" name="courierMode" value="assign" data-k="courier.mode"><span>๒. พนักงานสอบสวนมอบหมายให้ข้าราชการตำรวจในสังกัดเดียวกันเป็นผู้นำส่งของกลางยาเสพติด</span></label>
     </div>
-    <div class="field"><label>ตำแหน่ง</label><input type="text" data-k="courier.pos"></div>
-    <div class="field"><label>เลขบัตรประจำตัวประชาชน</label><input type="text" data-k="courier.id" inputmode="numeric"></div>
+    <div class="hint" id="courierHint">เลือกผู้นำส่งก่อน จึงจะพิมพ์หรือดาวน์โหลด วยส.๑๒ ได้</div>
+    <div id="courierFields" style="margin-top:8px">
+      <div class="field">
+        <span class="lbl">โดยมอบหมายให้ (ยศ และ ชื่อ-สกุล)</span>
+        <div class="row">
+          <select data-k="courier.rank" id="f-courierRank" style="max-width:150px" aria-label="ยศ ผู้นำส่ง"></select>
+          <input type="text" class="grow" data-k="courier.name" aria-label="ชื่อ-สกุล ผู้นำส่ง" placeholder="ชื่อ-สกุล">
+        </div>
+      </div>
+      <div class="field"><label>ตำแหน่ง</label><input type="text" data-k="courier.pos"></div>
+      <div class="field"><label>เลขบัตรประจำตัวประชาชน</label><input type="text" data-k="courier.id" inputmode="numeric"></div>
+    </div>
   </section>
 
   <section class="card">
@@ -382,6 +389,20 @@ const STATIONS = [
 const MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const POLICE = ['ส.ต.ต.','ส.ต.ท.','ส.ต.อ.','จ.ส.ต.','ด.ต.','ร.ต.ต.','ร.ต.ท.','ร.ต.อ.','พ.ต.ต.','พ.ต.ท.','พ.ต.อ.','พล.ต.ต.','พล.ต.ท.','พล.ต.อ.'];
 const POLICE_F = POLICE.map(r => r + 'หญิง');
+// ยศทหาร: ค่าที่เก็บ = "ยศย่อ|คำต่อท้ายชื่อ|เหล่า" (ยศย่อบางตัวซ้ำกันระหว่างเหล่า เช่น ร.อ. จ.ส.ต. จึงใส่เหล่ากำกับ)
+const ARMY = ['พลทหาร','ส.ต.','ส.ท.','ส.อ.','จ.ส.ต.','จ.ส.ท.','จ.ส.อ.','ร.ต.','ร.ท.','ร.อ.','พ.ต.','พ.ท.','พ.อ.','พ.อ.(พิเศษ)','พล.ต.','พล.ท.','พล.อ.'];
+const NAVY_NCO = ['พลทหาร','จ.ต.','จ.ท.','จ.อ.','พ.จ.ต.','พ.จ.ท.','พ.จ.อ.'];
+const NAVY_OFF = ['ร.ต.','ร.ท.','ร.อ.','น.ต.','น.ท.','น.อ.','น.อ.(พิเศษ)','พล.ร.ต.','พล.ร.ท.','พล.ร.อ.'];   // ชั้นสัญญาบัตร: ต่อท้ายชื่อด้วย ร.น.
+const fem = arr => arr.filter(r => r !== 'พลทหาร').map(r => r + 'หญิง');
+const mil = (arr, br, suf = '') => arr.map(r => [`${r}|${suf}|${br}`, suf ? `${r} … ${suf}` : r]);
+const RANK_GROUPS = [
+  ['ยศตำรวจ', POLICE.map(r => [r, r])],
+  ['ยศตำรวจ (หญิง)', POLICE_F.map(r => [r, r])],
+  ['ยศทหารบก', mil(ARMY, 'ทบ')],
+  ['ยศทหารบก (หญิง)', mil(fem(ARMY), 'ทบ')],
+  ['ยศทหารเรือ', [...mil(NAVY_NCO, 'ทร'), ...mil(NAVY_OFF, 'ทร', 'ร.น.')]],
+  ['ยศทหารเรือ (หญิง)', [...mil(fem(NAVY_NCO), 'ทร'), ...mil(fem(NAVY_OFF), 'ทร', 'ร.น.')]]
+];
 const DOPA = ['นายกองใหญ่','นายกองเอก','นายกองโท','นายกองตรี','นายหมวดเอก','นายหมวดโท','นายหมวดตรี','นายหมู่ใหญ่','นายหมู่เอก','นายหมู่โท','นายหมู่ตรี'];
 const PURPOSES = [
   'ของกลางเป็นยาเสพติดชนิดใด และมีน้ำหนักเท่าใด',
@@ -404,11 +425,14 @@ const fmtPhone = d => { d = String(d).replace(/\D/g, ''); return d.length === 9 
 const daysIn = (m, yBE) => (m ? new Date((+yBE || BE) - 543, +m, 0).getDate() : 31);
 const thaiDate = o => (o && o.d && o.m && o.y) ? `${o.d} ${MONTHS[o.m - 1]} ${o.y}` : '';
 function joinName(prefix, name) {
-  prefix = (prefix || '').trim(); name = (name || '').trim();
+  const [pre, suf = ''] = String(prefix || '').split('|');   // ยศทหาร "ยศ|คำต่อท้าย|เหล่า"
+  prefix = pre.trim(); name = (name || '').trim();
   if (!prefix) return name;
   if (!name) return prefix;
-  if (/\.$/.test(prefix) || ['นาย', 'นาง', 'นางสาว'].includes(prefix)) return prefix + name;
-  return prefix + ' ' + name;           // เช่น นายกองเอก สมชาย / ร.ต.อ.หญิง สมศรี
+  const full = (/\.$/.test(prefix) || ['นาย', 'นาง', 'นางสาว'].includes(prefix))
+    ? prefix + name
+    : prefix + ' ' + name;              // เช่น นายกองเอก สมชาย / ร.ต.อ.หญิง สมศรี / พ.อ.(พิเศษ) สมชาย
+  return suf ? full + ' ' + suf : full; // ทหารเรือชั้นสัญญาบัตร: น.อ.สมชาย ใจดี ร.น.
 }
 
 /* =====================================================================
@@ -426,7 +450,7 @@ function defaultState() {
     place: '', accusers: [newAccuser()], charge: '',
     inv: { rank: '', name: '', pos: '' },
     facts: '', foundAt: '', drugs: [''], purpose: '',
-    courier: { rank: '', name: '', pos: '', id: '' },
+    courier: { mode: '', rank: '', name: '', pos: '', id: '' },   // mode: 'self' = พงส.ส่งเอง (ไม่มีข้อ ๑๑) / 'assign' = มอบหมายผู้นำส่ง
     signer: { name: '', pos: '' }, contactPhone: '',
     v11: { size: 'A4' },                         // วยส.๑๑: ขนาดกระดาษ (ข้อ ๙/๑๐ ดึงจากรายการยาเสพติดของ วยส.๑๒ เสมอ)
     v11Date: { d: '', m: '', y: '' },            // วยส.๑๑ ข้อ ๑ วันที่ (ผู้ใช้เลือกเอง)
@@ -463,9 +487,7 @@ function opt(v, t, sel) { return `<option value="${esc(v)}"${sel ? ' selected' :
 
 function fillStatic() {
   $('#f-station').innerHTML = opt('', '— เลือก สภ. —') + STATIONS.map(([n]) => opt(n)).join('');
-  const rankOpts = opt('', 'ยศ') +
-    `<optgroup label="ยศตำรวจ">${POLICE.map(r => opt(r)).join('')}</optgroup>` +
-    `<optgroup label="ยศตำรวจ (หญิง)">${POLICE_F.map(r => opt(r)).join('')}</optgroup>`;
+  const rankOpts = opt('', 'ยศ') + rankGroupsHtml();
   $('#f-invRank').innerHTML = rankOpts;       // ข้อ ๖
   $('#f-courierRank').innerHTML = rankOpts;   // ข้อ ๑๑
   $('#f-v11size').innerHTML = Object.entries(V11_SIZES).map(([k, z]) => opt(k, z.label)).join('');
@@ -487,11 +509,16 @@ function refreshDays(k) {
   sel.innerHTML = opt('', 'วัน') + Array.from({ length: n }, (_, i) => opt(i + 1, i + 1, +o.d === i + 1)).join('');
 }
 
+// ตำรวจ / ทหารบก / ทหารเรือ (ชาย-หญิง) ใช้ร่วมกันทุกช่องเลือกยศ
+function rankGroupsHtml(cur) {
+  return RANK_GROUPS.map(([label, list]) =>
+    `<optgroup label="${label}">${list.map(([v, t]) => opt(v, t, v === cur)).join('')}</optgroup>`).join('');
+}
 function accuserPrefixOptions(cur) {
   const grp = (label, arr) => `<optgroup label="${label}">${arr.map(r => opt(r, r, r === cur)).join('')}</optgroup>`;
   return opt('', 'คำนำหน้า/ยศ', !cur) +
     grp('คำนำหน้า', ['นาย', 'นาง', 'นางสาว']) +
-    grp('ยศตำรวจ', POLICE) + grp('ยศตำรวจ (หญิง)', POLICE_F) +
+    rankGroupsHtml(cur) +
     grp('ยศกรมการปกครอง', DOPA) +
     grp('อาสารักษาดินแดน', ['อส.']) +
     `<optgroup label="อื่น ๆ">${opt('__custom', 'พิมพ์เอง…', cur === '__custom')}</optgroup>`;
@@ -588,11 +615,18 @@ function syncForm() {
     else if (!el.dataset.k.match(/\.d$/)) el.value = v ?? '';
   }
   refreshDays('docDate'); refreshDays('incDate'); refreshDays('v11Date');
-  renderSuspects(); renderAccusers(); renderDrugs(); updateEcho();
+  renderSuspects(); renderAccusers(); renderDrugs(); updateEcho(); updateCourier();
   $$('.docsw button').forEach(b => b.classList.toggle('on', b.dataset.view === state.view));
 }
 const invFull = () => joinName(state.inv.rank, state.inv.name);
 function updateEcho() { $('#invEcho').textContent = invFull() || '–'; }
+// ข้อ ๑๑: ช่องกรอกผู้นำส่งแสดงเฉพาะเมื่อเลือก "มอบหมาย"
+function updateCourier() {
+  const m = state.courier.mode;
+  $('#courierFields').style.display = m === 'assign' ? '' : 'none';
+  $('#courierHint').style.display = m ? 'none' : '';
+  if (m) $('#courierMode').classList.remove('err');
+}
 
 /* =====================================================================
    เหตุการณ์ของฟอร์ม
@@ -614,6 +648,7 @@ function onField(e) {
     }
     if (/^(docDate|incDate|v11Date)\.(m|y)$/.test(k)) refreshDays(k.split('.')[0]);
     if (k.startsWith('inv.')) updateEcho();
+    if (k === 'courier.mode') updateCourier();
   } else if (el.dataset.list) {
     const list = el.dataset.list, i = +el.dataset.i, f = el.dataset.f;
     if (list === 'drugs') state.drugs[i] = el.value;
@@ -692,15 +727,25 @@ function toast(msg, bad) {
 }
 
 function validate() {
-  $$('.seg.err').forEach(s => s.classList.remove('err'));
+  $$('.seg.err, .opts.err').forEach(s => s.classList.remove('err'));
   const bad = state.suspects.map((p, i) => p.idType ? -1 : i).filter(i => i >= 0);
-  if (!bad.length) return true;
-  bad.forEach(i => $(`#idt-${i}`)?.classList.add('err'));
-  setTab('form');
-  const first = $(`#idt-${bad[0]}`);
-  first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  toast(`ยังไม่ได้เลือก “เลขประจำตัวประชาชน / หนังสือเดินทาง” ของผู้ต้องหาคนที่ ${bad.map(i => i + 1).join(', ')}`, true);
-  return false;
+  if (bad.length) {
+    bad.forEach(i => $(`#idt-${i}`)?.classList.add('err'));
+    setTab('form');
+    const first = $(`#idt-${bad[0]}`);
+    first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast(`ยังไม่ได้เลือก “เลขประจำตัวประชาชน / หนังสือเดินทาง” ของผู้ต้องหาคนที่ ${bad.map(i => i + 1).join(', ')}`, true);
+    return false;
+  }
+  if (!state.courier.mode) {
+    const box = $('#courierMode');
+    box.classList.add('err');
+    setTab('form');
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast('ยังไม่ได้เลือกผู้นำส่งยาเสพติดของกลาง (ข้อ ๑๑)', true);
+    return false;
+  }
+  return true;
 }
 
 /* =====================================================================
@@ -804,9 +849,11 @@ function buildDoc(s) {
   });
 
   P([B('๑๐. จุดประสงค์ในการตรวจพิสูจน์')], Object.assign({ keepNext: true }, ITEM));
-  P([B('๑๐.๑'), TAB, R(s.purpose !== '' && PURPOSES[+s.purpose] ? PURPOSES[+s.purpose] : '')], Object.assign({ before: 120 }, SUB));
+  // พงส.ส่งเอง → ไม่มีข้อ ๑๑ ให้ข้อ ๑๐.๑ ติดกับส่วนลงชื่อแทน
+  const selfSend = s.courier.mode === 'self';
+  P([B('๑๐.๑'), TAB, R(s.purpose !== '' && PURPOSES[+s.purpose] ? PURPOSES[+s.purpose] : '')], Object.assign({ before: 120, keepNext: selfSend }, SUB));
 
-  P([B('๑๑. โดยมอบหมายให้'), R(' ' + joinName(s.courier.rank, s.courier.name) + ' '), B('ตำแหน่ง'), R(' ' + N(s.courier.pos) + ' '),
+  if (!selfSend) P([B('๑๑. โดยมอบหมายให้'), R(' ' + joinName(s.courier.rank, s.courier.name) + ' '), B('ตำแหน่ง'), R(' ' + N(s.courier.pos) + ' '),
     B('เลขบัตรประจำตัวประชาชน'), R(' '), R(N(s.courier.id), { nb: true }), R(' '),   // nb = เลขบัตรห้ามตัดข้ามบรรทัด
     R('เป็นผู้นำส่งยาเสพติดของกลาง')],
     Object.assign({ keepNext: true }, ITEM));      // ไม่ให้ส่วนลงชื่อขึ้นหน้าใหม่อยู่ลำพัง
@@ -1169,16 +1216,17 @@ function render() {
     body.append(el);
     let guard = 0;
     while (!fits(el, body) && guard++ < 60) {
-      if (!el.classList.contains('keep')) {
+      if (!el.classList.contains('keep') && !el.dataset.keepnext) {   // keepnext = ห้ามตัดกลางย่อหน้า (Word keepLines)
         const rest = splitPara(el, body);
         if (rest) { body = newPage(); body.append(rest); el = rest; continue; }
       }
       if (el === body.firstElementChild) break;            // ใหญ่เกินหนึ่งหน้า ปล่อยไว้
-      const prev = el.previousElementSibling;
-      const old = body;
+      // ย้ายย่อหน้าก่อนหน้าที่ต้องติดกันไปด้วยทั้งสาย (เช่น ๑๐. → ๑๐.๑ → ส่วนลงชื่อ) เหมือน Word
+      const old = body, chain = [];
+      for (let prev = el.previousElementSibling; prev && prev.dataset.keepnext && prev !== old.firstElementChild; prev = prev.previousElementSibling)
+        chain.unshift(prev);
       body = newPage();
-      if (prev && prev.dataset.keepnext && prev !== old.firstElementChild) body.append(prev);
-      body.append(el);
+      body.append(...chain, el);
     }
   }
   fillLeaders(host);
@@ -1209,6 +1257,7 @@ function paraXml(bl, keepNext) {
   const sz = bl.sz || 32;
   let pp = '';
   if (bl.keepNext || keepNext) pp += '<w:keepNext/>';
+  if (bl.keepNext) pp += '<w:keepLines/>';     // ย่อหน้าที่ต้องติดกับข้อถัดไป ย้ายหน้าไปทั้งย่อหน้า (ตรงกับหน้าจอ)
   if (bl.pageBreak) pp += '<w:pageBreakBefore/>';
   const tabs = [];
   if (bl.tabAt != null) tabs.push({ v: 'left', pos: bl.tabAt });
