@@ -200,7 +200,7 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
     <span><span class="nw">เอกสารนี้เป็นเพียงแบบร่างเท่านั้น</span> <span class="nw">ตรวจสอบความถูกต้องก่อนนำไปใช้เสมอ</span></span>
   </div>
   <div class="actions">
-    <button class="btn ghost" id="btnNew" type="button" title="ล้างข้อมูลคดี แต่คงข้อมูล สภ./พนักงานสอบสวน/ผู้ลงชื่อไว้">เริ่มฉบับใหม่</button>
+    <button class="btn ghost" id="btnNew" type="button" title="ล้างข้อมูลคดี แต่คงข้อมูล สภ./พนักงานสอบสวน/ผู้มีอำนาจลงนามเอกสารไว้">เริ่มฉบับใหม่</button>
     <button class="btn" id="btnPrint" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7"/></svg>
       พิมพ์ / PDF</button>
@@ -353,10 +353,9 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
   </section>
 
   <section class="card">
-    <h2>ผู้ลงชื่อ</h2>
+    <h2>ผู้มีอำนาจลงนามเอกสาร</h2>
     <div class="field"><label>ชื่อในวงเล็บ ( )</label><input type="text" data-k="signer.name"></div>
     <div class="field"><label>ตำแหน่ง</label><input type="text" data-k="signer.pos"></div>
-    <div class="adder"><button class="btn line small" type="button" id="copyInv">ใช้ข้อมูลพนักงานสอบสวน (ข้อ ๖)</button></div>
   </section>
 
   <section class="card">
@@ -723,12 +722,8 @@ function bindUI() {
     state.drugs.push(''); renderDrugs(); saveState(); scheduleRender();
     $(`[data-list="drugs"][data-i="${state.drugs.length - 1}"]`).focus();
   };
-  $('#copyInv').onclick = () => {
-    state.signer.name = invFull(); state.signer.pos = state.inv.pos;
-    syncForm(); saveState(); scheduleRender();
-  };
   $('#btnNew').onclick = () => {
-    if (!confirm('ล้างข้อมูลคดีเพื่อเริ่มฉบับใหม่?\n(คงข้อมูล สภ. เลขที่หนังสือส่วนหน้า พนักงานสอบสวน ผู้ลงชื่อ และเบอร์โทรไว้)')) return;
+    if (!confirm('ล้างข้อมูลคดีเพื่อเริ่มฉบับใหม่?\n(คงข้อมูล สภ. เลขที่หนังสือส่วนหน้า พนักงานสอบสวน ผู้มีอำนาจลงนามเอกสาร และเบอร์โทรไว้)')) return;
     const keep = { station: state.station, phone: state.phone, refA: state.refA, inv: state.inv, signer: state.signer,
       contactPhone: state.contactPhone, thaiDigits: state.thaiDigits, caseYear: state.caseYear, view: state.view,
       v11: Object.assign(defaultState().v11, { size: state.v11.size }) };   // คงขนาดกระดาษฉลากที่ใช้ประจำไว้
