@@ -473,6 +473,7 @@ function loadState() {
   } catch (e) { /* ไม่มีที่เก็บ หรือข้อมูลเสีย: เริ่มใหม่ */ }
   st.suspects = st.suspects.map(p => Object.assign(newSuspect(), p));
   st.accusers = st.accusers.map(p => Object.assign(newAccuser(), p));
+  for (const o of [st.inv, st.courier]) if (String(o.rank).includes('|')) o.rank = '';   // ข้อ ๖/๑๑ ไม่มียศทหารแล้ว
   return st;
 }
 let state = loadState();
@@ -487,7 +488,7 @@ function opt(v, t, sel) { return `<option value="${esc(v)}"${sel ? ' selected' :
 
 function fillStatic() {
   $('#f-station').innerHTML = opt('', '— เลือก สภ. —') + STATIONS.map(([n]) => opt(n)).join('');
-  const rankOpts = opt('', 'ยศ') + rankGroupsHtml();
+  const rankOpts = opt('', 'ยศ') + rankGroupsHtml('', POLICE_GROUPS);   // ข้อ ๖/๑๑ เป็นตำรวจเสมอ
   $('#f-invRank').innerHTML = rankOpts;       // ข้อ ๖
   $('#f-courierRank').innerHTML = rankOpts;   // ข้อ ๑๑
   $('#f-v11size').innerHTML = Object.entries(V11_SIZES).map(([k, z]) => opt(k, z.label)).join('');
@@ -509,9 +510,10 @@ function refreshDays(k) {
   sel.innerHTML = opt('', 'วัน') + Array.from({ length: n }, (_, i) => opt(i + 1, i + 1, +o.d === i + 1)).join('');
 }
 
-// ตำรวจ / ทหารบก / ทหารเรือ (ชาย-หญิง) ใช้ร่วมกันทุกช่องเลือกยศ
-function rankGroupsHtml(cur) {
-  return RANK_GROUPS.map(([label, list]) =>
+// ผู้กล่าวหา: ตำรวจ / ทหารบก / ทหารเรือ (ชาย-หญิง) · ข้อ ๖ และ ๑๑: ยศตำรวจเท่านั้น
+const POLICE_GROUPS = RANK_GROUPS.slice(0, 2);
+function rankGroupsHtml(cur, groups = RANK_GROUPS) {
+  return groups.map(([label, list]) =>
     `<optgroup label="${label}">${list.map(([v, t]) => opt(v, t, v === cur)).join('')}</optgroup>`).join('');
 }
 function accuserPrefixOptions(cur) {
