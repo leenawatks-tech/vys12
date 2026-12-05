@@ -886,7 +886,7 @@ function buildDoc(s) {
   s.suspects.forEach((p, i) => {
     if (i === 0) r1.push(B('ชื่อผู้ต้องหา'), R(' ')); else r1.push(R(' และ '));
     const idNo = p.idType === 'passport' ? p.idNo : N(p.idNo);
-    r1.push(R(p.name + ' '), B('อายุ'), R(' ' + thai(p.age) + ' ปี '), B('สัญชาติ'), R(' ' + p.nat + ' '),
+    r1.push(R(p.name, { nb: true }), R(' '), B('อายุ'), R(' ' + thai(p.age) + ' ปี '), B('สัญชาติ'), R(' ' + p.nat + ' '),
       B(p.idType ? ID_LABEL[p.idType] : 'เลขประจำตัวประชาชน/หนังสือเดินทางเลขที่'), R(' ' + idNo));
   });
   P(r1, ITEM);
@@ -906,7 +906,7 @@ function buildDoc(s) {
   s.accusers.forEach((a, i) => {
     if (i > 0) r4.push(R(' และ '));
     const pre = a.prefix === '__custom' ? a.custom : a.prefix;
-    r4.push(R(joinName(pre, a.name) + ' '), B('ตำแหน่ง'), R(' ' + N(a.pos)));
+    r4.push(R(joinName(pre, a.name), { nb: true }), R(' '), B('ตำแหน่ง'), R(' ' + N(a.pos)));
   });
   P(r4, ITEM);
 
@@ -922,7 +922,7 @@ function buildDoc(s) {
     });
   }
 
-  P([B('๖. ชื่อพนักงานสอบสวน'), R(' ' + invFull() + ' '), B('ตำแหน่ง'), R(' ' + N(s.inv.pos))], ITEM);
+  P([B('๖. ชื่อพนักงานสอบสวน'), R(' '), R(invFull(), { nb: true }), R(' '), B('ตำแหน่ง'), R(' ' + N(s.inv.pos))], ITEM);
 
   textItem([B('๗. พฤติการณ์และข้อเท็จจริงที่เกิดขึ้น')], s.facts, ITEM);
   textItem([B('๘. สถานที่พบยาเสพติด')], s.foundAt, ITEM);
@@ -939,7 +939,7 @@ function buildDoc(s) {
   const selfSend = s.courier.mode === 'self';
   P([B('๑๐.๑'), TAB, R(s.purpose !== '' && PURPOSES[+s.purpose] ? PURPOSES[+s.purpose] : '')], Object.assign({ before: 120, keepNext: selfSend }, SUB));
 
-  if (!selfSend) P([B('๑๑. โดยมอบหมายให้'), R(' ' + joinName(s.courier.rank, s.courier.name) + ' '), B('ตำแหน่ง'), R(' ' + N(s.courier.pos) + ' '),
+  if (!selfSend) P([B('๑๑. โดยมอบหมายให้'), R(' '), R(joinName(s.courier.rank, s.courier.name), { nb: true }), R(' '), B('ตำแหน่ง'), R(' ' + N(s.courier.pos) + ' '),
     B('เลขบัตรประจำตัวประชาชน'), R(' '), R(N(s.courier.id), { nb: true }), R(' '),   // nb = เลขบัตรห้ามตัดข้ามบรรทัด
     R('เป็นผู้นำส่งยาเสพติดของกลาง')],
     Object.assign({ keepNext: true }, ITEM));      // ไม่ให้ส่วนลงชื่อขึ้นหน้าใหม่อยู่ลำพัง
@@ -949,11 +949,13 @@ function buildDoc(s) {
   const G = (runs, o) => g.push(Object.assign({ type: 'p', runs: cleanRuns(runs) }, o));
   G([], {});                                     // เว้น ๑ บรรทัดก่อนลงชื่อ
   G([R('ลงชื่อ')], { indL: 4820, jc: 'left' });
-  G([R('(' + (s.signer.name ? s.signer.name : ' '.repeat(44)) + ')')], { indL: 4253, jc: 'center' });
+  G([s.signer.name ? R('(' + s.signer.name + ')', { nb: true }) : R('(' + ' '.repeat(44) + ')')], { indL: 4253, jc: 'center' });
   G([R('ตำแหน่ง ' + N(s.signer.pos))], { indL: 4253, jc: 'center' });
-  G([R('พนักงานสอบสวน ' + invFull(), { sz: 28 })], { indL: -794, jc: 'left', before: 240, sz: 28 });
+  G([R('พนักงานสอบสวน ', { sz: 28 }), R(invFull(), { sz: 28, nb: true })], { indL: -794, jc: 'left', before: 240, sz: 28 });
   G([R('โทร. ' + N(s.contactPhone), { sz: 28 })], { indL: -794, jc: 'left', sz: 28 });
   out.push({ type: 'group', items: g });
+  // ผู้ใช้กำหนด: ชื่อคน (ยศ ชื่อ นามสกุล) ห้ามแยกบรรทัด — หาจุดขึ้นบรรทัดใหม่ก่อนชื่อให้ Word ตรงกับบนจอ (กว้างเนื้อความ 16 ซม.)
+  measureNbWraps(out, 11906 - 1701 - 1134);
   return out;
 }
 
@@ -1065,14 +1067,16 @@ function layoutV11(s, P, f, sig, bar) {
     .replace(/ {2,}/g, ' ').trim();
   // ช่องทั่วไป: เลขข้อ หัวข้อ ค่า (ช่องลายมือชื่อเว้นว่างที่เหลือของช่องไว้ลงชื่อ)
   const cell = (no, label, value, two, right) => ({ paras: [
-    P1([r(no), TAB, r(label + ' '), r(noDots(value))], { hang: hangFor(no) })] });
+    P1([r(no), TAB, r(label + ' '), ...(Array.isArray(value) ? value : [r(noDots(value))])], { hang: hangFor(no) })] });   // value = ข้อความ หรือ runs
   // ข้อ ๙ / ๑๐: ยาเสพติดหลายรายการ → ข้อย่อย ๙.๑ ๙.๒ … บรรทัดละรายการ
   // หัวข้อ + ข้อย่อย (เลขข้อย่อยตรงแนวหัวข้อ) — list = runs ของแต่ละข้อย่อย ([] = เว้นว่างไว้ลงลายมือชื่อ)
   // before = เว้นเหนือข้อย่อยแต่ละข้อ (ใช้กับ ๕.x และ ๖.x เท่ากัน บรรทัดจึงตรงกันซ้าย-ขวา)
-  const subList = (no, label, list, before = 0) => {
+  // tight (ผู้ใช้กำหนดสำหรับ ๕.x / ๖.x): เลขข้อย่อยกับข้อมูลห่างกัน ๑ เคาะ แทนแท็บ เพื่อประหยัดที่
+  const subList = (no, label, list, before = 0, tight = false) => {
     const paras = [P1([r(no), TAB, r(label)], { hang: hangFor(no) })];
-    list.forEach((runs, i) => paras.push(P1([r(no + thai(i + 1)), TAB, ...runs],
-      { indL: lab + subW, hang: subW, tabAt: lab + subW, before })));
+    list.forEach((runs, i) => paras.push(tight
+      ? P1([r(no + thai(i + 1) + (runs.length ? ' ' : '')), ...runs], { indL: lab, hang: 0, tabAt: null, before })
+      : P1([r(no + thai(i + 1)), TAB, ...runs], { indL: lab + subW, hang: subW, tabAt: lab + subW, before })));
     return { paras };
   };
   const sigGap = sig ? Math.round(0.3 * em * 1.331) : 0;   // ~๐.๓ บรรทัด → ช่องลงลายมือชื่อสูงราว ๑ ซม. ที่ 16 pt
@@ -1108,21 +1112,23 @@ function layoutV11(s, P, f, sig, bar) {
   const drugs = s.drugs.length ? s.drugs : [''];
   // ข้อ ๙ และ ข้อ ๑๐ แสดงรายการยาเสพติดของ วยส.๑๒ เต็มข้อความเหมือนกันทั้งสองข้อ (ผู้ใช้กำหนด: ไม่แยกส่วนจำนวนออกจากข้อ ๙)
   const items = drugs.map(d => drugText(s, String(d || '').replace(/\s+/g, ' ').trim()));   // เลขไทยเฉพาะหลัง "จำนวน" เหมือน วยส.๑๒
-  const officers = s.accusers.map(a => joinName(a.prefix === '__custom' ? a.custom : a.prefix, a.name)).filter(Boolean).join(' และ ');
+  // ผู้ใช้กำหนด: ชื่อคน (ยศ ชื่อ นามสกุล) อยู่บรรทัดเดียวกันเสมอ — ผู้จับหลายคนยังคั่นด้วย "และ" เหมือนเดิม
+  const officers = s.accusers.map(a => noDots(joinName(a.prefix === '__custom' ? a.custom : a.prefix, a.name))).filter(Boolean)
+    .flatMap((n, i) => (i ? [r(' และ '), nameRun(n)] : [nameRun(n)]));
   const ITEMS = {
     1: dateCell,
     2: (t, rt) => cell('๒.', 'สังกัดพนักงานสอบสวน', s.station || '', t, rt),   // ผู้ใช้ให้ตัด "ภ.จว.เลย" ออก
     3: (t, rt) => cell('๓.', 'เลขคดี', s.caseNo ? N(`${s.caseNo}/${s.caseYear}`) : '', t, rt),
     4: (t, rt) => cell('๔.', 'ยึดทรัพย์เลขที่', (s.seizeA || s.seizeB) ? N(`${s.seizeA}/${s.seizeB}`) : '', t, rt),
-    5: (t, rt) => (names.length > 1 ? subList('๕.', 'ชื่อผู้ต้องหา', names.map(n => [nameRun(n)]), sigGap)
-      : { paras: [P1([r('๕.'), TAB, r('ชื่อผู้ต้องหา '), nameRun(names[0] || '')], { hang: hangFor('๕.') })] }),
-    6: (t, rt) => (names.length > 1 ? subList('๖.', 'ลายมือชื่อผู้ต้องหา', names.map(() => []), sigGap)
+    5: (t, rt) => (names.length > 1 ? subList('๕.', 'ชื่อผู้ต้องหา', names.map(n => [nameRun(n)]), sigGap, true)
+      : cell('๕.', 'ชื่อผู้ต้องหา', [nameRun(names[0] || '')], t, rt)),
+    6: (t, rt) => (names.length > 1 ? subList('๖.', 'ลายมือชื่อผู้ต้องหา', names.map(() => []), sigGap, true)
       : cell('๖.', 'ลายมือชื่อผู้ต้องหา', '', t, rt)),
     7: (t, rt) => cell('๗.', 'ชื่อเจ้าพนักงานผู้จับหรือผู้ยึด', officers, t, rt),
     8: (t, rt) => cell('๘.', 'ลายมือชื่อเจ้าพนักงานผู้จับหรือผู้ยึด', '', t, rt),
     9: (t, rt) => listCell('๙.', 'ลักษณะยาเสพติด เป็น', items, t, rt),      // ผู้ใช้ให้ตัดวงเล็บ (ระบุ เช่น …) ออก
     10: (t, rt) => listCell('๑๐.', 'ยาเสพติดของกลางที่ส่งตรวจพิสูจน์', items, t, rt),   // ชื่อหัวข้อตามที่ผู้ใช้กำหนด
-    11: (t, rt) => cell('๑๑.', 'ชื่อพนักงานสอบสวน', joinName(s.inv.rank, s.inv.name), t, rt),
+    11: (t, rt) => cell('๑๑.', 'ชื่อพนักงานสอบสวน', [nameRun(noDots(joinName(s.inv.rank, s.inv.name)))], t, rt),
     12: (t, rt) => cell('๑๒.', 'ลายมือชื่อพนักงานสอบสวน', '', t, rt)
   };
   const rows = V11_LAYOUT[P.layout].map(ids => ({ h: 0, cells: ids.map((id, i) => ITEMS[id](ids.length > 1, i > 0)) }));
@@ -1150,14 +1156,8 @@ function layoutV11(s, P, f, sig, bar) {
     const room = p.offsetWidth - parseFloat(getComputedStyle(p).paddingRight || 0) - el.offsetLeft;
     if (room < 0.1 * parseFloat(getComputedStyle(p).fontSize) && el.__run) { el.__run.wrap = true; wrapped = true; }
   }
-  // ชื่อผู้ต้องหา (nb) ที่บนจอขึ้นบรรทัดใหม่ทั้งชื่อ: Word ตัดคำไทยกลางชื่อได้ จึงใส่ตัวขึ้นบรรทัดใหม่ก่อนชื่อให้ตรงกัน
-  for (const el of tbEl.querySelectorAll('.nb')) {
-    const prev = el.previousElementSibling, run = el.__run;
-    if (!prev || !run || run.wrap || !el.textContent) continue;
-    const pr = prev.getClientRects(), lh = parseFloat(getComputedStyle(el).fontSize);
-    if (pr.length && el.getBoundingClientRect().top - pr[pr.length - 1].top > 0.5 * lh) { run.wrap = true; wrapped = true; }
-  }
   if (wrapped) [tEl, tbEl] = measure();
+  markNbWraps(tbEl);                         // ชื่อคนที่บนจอขึ้นบรรทัดใหม่ทั้งชื่อ → Word ขึ้นบรรทัดใหม่ก่อนชื่อเดียวกัน
   // ชื่อยาวเกินความกว้างบรรทัด (อยู่บรรทัดเดียวไม่ได้) → นับเป็นล้นแผ่น ระบบจะลดขนาดตัวอักษรลง
   const tooWide = [...tbEl.querySelectorAll('.nb')].some(el => {
     const p = el.closest('.p');
@@ -1198,6 +1198,31 @@ const tw = v => (v / 567).toFixed(3) + 'cm';
 const V12_HDR = 420;
 const DOTS = '.'.repeat(260);
 
+// ชื่อคน/เลขบัตร (run.nb) ห้ามแยกบรรทัด (ผู้ใช้กำหนด): บนจอใช้ nowrap ให้เบราว์เซอร์ยกทั้งก้อนลงบรรทัดใหม่
+// แต่ Word ตัดคำไทยกลางชื่อได้แม้ใช้ NBSP — จึงหาก้อนที่บนจอถูกยกลงบรรทัดใหม่ แล้วตั้ง run.wrap ให้ Word ใส่ <w:br/> ก่อนก้อนนั้น
+function markNbWraps(root) {
+  for (const el of root.querySelectorAll('.nb')) {
+    const prev = el.previousElementSibling, run = el.__run;
+    if (!prev || !run || run.wrap || !el.textContent) continue;
+    const pr = prev.getClientRects(), lh = parseFloat(getComputedStyle(el).fontSize);
+    if (pr.length && el.getBoundingClientRect().top - pr[pr.length - 1].top > 0.5 * lh) run.wrap = true;
+  }
+}
+// วยส.๑๒: วางย่อหน้าที่มีชื่อคนในกล่องกว้างเท่าเนื้อความ (ซ่อนไว้) เพื่อหาตำแหน่งขึ้นบรรทัดใหม่ก่อนชื่อ
+function measureNbWraps(blocks, widthTw) {
+  const paras = blocks.flatMap(bl => (bl.type === 'p' ? [bl] : bl.type === 'group' ? bl.items : []))
+    .filter(p => p.runs.some(r => r.nb && r.t));
+  if (!paras.length) return;
+  let m = document.getElementById('v11measure');
+  if (!m) { m = document.createElement('div'); m.id = 'v11measure'; document.body.append(m); }
+  m.innerHTML = '';
+  const box = document.createElement('div'); box.className = 'doc'; box.style.width = tw(widthTw);
+  paras.forEach(p => box.append(paraEl(p)));
+  m.append(box);
+  markNbWraps(box);
+  m.innerHTML = '';
+}
+
 function paraEl(bl) {
   const p = document.createElement('p');
   p.className = 'p';
@@ -1235,7 +1260,7 @@ function paraEl(bl) {
     if (r.u) sp.classList.add('u');
     if (r.sz && r.sz !== 32 && r.sz !== bl.sz) sp.style.fontSize = (r.sz / 2) + 'pt';
     if (r.nb) {                                  // ทั้งก้อนอยู่บรรทัดเดียว ถ้าไม่พอให้ขึ้นบรรทัดใหม่ทั้งก้อน
-      if (r.wrap) target.append(document.createElement('br'));   // ตรงกับ <w:br/> ใน Word (ตั้งใน layoutV11)
+      // บนจอเบราว์เซอร์ยกทั้งก้อนลงบรรทัดใหม่เอง (ไม่ใส่ <br> เพื่อให้บรรทัดก่อนหน้ายังจัดเต็มบรรทัดเหมือน Word)
       sp.style.whiteSpace = 'nowrap'; sp.classList.add('nb'); sp.__run = r;
     }
     sp.textContent = r.t;
