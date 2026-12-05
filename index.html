@@ -276,6 +276,16 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
   <section class="card">
     <h2><span class="no">๒</span>วันที่เกิดเหตุ</h2>
     <div class="grid3" data-date="incDate" data-blank="1"></div>
+    <div class="field" style="margin-top:12px">
+      <span class="lbl">เวลาเกิดเหตุ</span>
+      <div class="row">
+        <select data-k="incTime.h" id="f-incH" style="max-width:170px" aria-label="ชั่วโมง"></select>
+        <span class="slash">.</span>
+        <select data-k="incTime.m" id="f-incM" style="max-width:150px" aria-label="นาที"></select>
+        <span style="font-weight:700">น.</span>
+      </div>
+      <div class="hint">เลือกชั่วโมงและนาที (๐๐–๒๓ . ๐๐–๕๙) เช่น ๒๐.๓๒ น. · ไม่เลือกชั่วโมง = ไม่แสดงเวลาในเอกสาร</div>
+    </div>
     <h2 style="margin-top:6px"><span class="no">๓</span>สถานที่เกิดเหตุ</h2>
     <div class="field"><textarea data-k="place" rows="2" aria-label="สถานที่เกิดเหตุ"></textarea></div>
   </section>
@@ -487,6 +497,7 @@ function defaultState() {
     caseNo: '', caseYear: String(BE), seizeA: '', seizeB: '',
     suspects: [newSuspect()],
     incDate: { d: '', m: '', y: '' },
+    incTime: { h: '', m: '' },                   // เวลาเกิดเหตุ (ชั่วโมง/นาที แบบ ๒ หลัก) ต่อท้ายวันที่ในข้อ ๒
     place: '', accusers: [newAccuser()], charges: [''],   // ข้อ ๕ มีได้หลายข้อกล่าวหา
     inv: { rank: '', name: '', pos: '' },
     facts: '', foundAt: '', drugs: [''], purpose: '',
@@ -533,7 +544,10 @@ function fillStatic() {
   const rankOpts = opt('', 'ยศ') + rankGroupsHtml('', POLICE_GROUPS);   // ข้อ ๖/๑๑ เป็นตำรวจเสมอ
   $('#f-invRank').innerHTML = rankOpts;       // ข้อ ๖
   $('#f-courierRank').innerHTML = rankOpts;   // ข้อ ๑๑
-  $('#f-v11size').innerHTML = Object.entries(V11_SIZES).map(([k, z]) => opt(k, z.label)).join('');
+  const pad2 = n => String(n).padStart(2, '0');
+  $('#f-incH').innerHTML = opt('', 'ชั่วโมง') + Array.from({ length: 24 }, (_, i) => opt(pad2(i))).join('');
+  $('#f-incM').innerHTML = opt('', 'นาที') + Array.from({ length: 60 }, (_, i) => opt(pad2(i))).join('');
+  $('#f-v11size').innerHTML =Object.entries(V11_SIZES).map(([k, z]) => opt(k, z.label)).join('');
   for (const box of $$('[data-date]')) {
     const k = box.dataset.date;
     const years = []; for (let y = BE + 1; y >= BE - 10; y--) years.push(y);
@@ -873,7 +887,10 @@ function buildDoc(s) {
 
   // ๒. วันที่เกิดเหตุ  ๓. สถานที่เกิดเหตุ (บรรทัดเดียวกัน ข้อ ๓ ห่างจากวันที่ ๑ แท็บ)
   const pl = lines(s.place);
-  const r2 = cleanRuns([B('๒. วันที่เกิดเหตุ'), R(' ' + N(thaiDate(s.incDate)))]);
+  // เวลา: "เวลา ๒๐.๓๒ น." ต่อท้ายวันที่ (เลือกชั่วโมงแล้วไม่เลือกนาที = .๐๐)
+  const incTm = s.incTime || {};
+  const incT = incTm.h !== '' && incTm.h != null ? `เวลา ${incTm.h}.${incTm.m || '00'} น.` : '';
+  const r2 = cleanRuns([B('๒. วันที่เกิดเหตุ'), R(' ' + N([thaiDate(s.incDate), incT].filter(Boolean).join(' ')))]);
   const tab3 = (ITEM.indL - ITEM.hang) + runsWidthTw(r2) + TAB_W;
   P([...r2, TAB, B('๓. สถานที่เกิดเหตุ'), R(' ' + N(pl[0]))], Object.assign({}, ITEM, { tabAt: tab3 }));
   for (const l of pl.slice(1)) P([R(N(l))], { indL: ITEM.indL });
