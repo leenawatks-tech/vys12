@@ -1226,9 +1226,10 @@ const V13_COMMITTEE = [            // กรรมการตามต้นแ
   ['ร.ต.ท.', 'สมัย ตะนะสอน', 'กรรมการตรวจรับ/พยาน']];
 function v13Courier(s) {           // ผู้นำส่ง: มอบหมาย = ข้อ ๑๑, พงส.ส่งเอง = ข้อ ๖
   const m = s.courier.mode;
-  if (m === 'assign') return { name: joinName(s.courier.rank, s.courier.name), pos: s.courier.pos || '' };
-  if (m === 'self') return { name: joinName(s.inv.rank, s.inv.name), pos: s.inv.pos || '' };
-  return { name: '', pos: '' };
+  // full = ยศ+ชื่อ (บรรทัดผู้นำส่งด้านบน), rank/name แยกกัน (ช่องลงชื่อ: ยศแทนคำว่า "ลงชื่อ", ในวงเล็บเฉพาะชื่อ)
+  const p = m === 'assign' ? s.courier : m === 'self' ? s.inv : null;
+  if (!p) return { full: '', rank: '', name: '', pos: '' };
+  return { full: joinName(p.rank, p.name), rank: String(p.rank || '').split('|')[0], name: (p.name || '').trim(), pos: p.pos || '' };
 }
 function buildV13(s) {
   const N = v => (s.thaiDigits ? thai(v) : String(v ?? ''));
@@ -1285,7 +1286,7 @@ function buildV13(s) {
 
   line([bu('แบบตรวจรับของกลางยาเสพติดและการตรวจพิสูจน์เบื้องต้น')], { jc: 'center' });
   line([b('วันที่ตรวจรับ'), { slotTo: 3215, dot: true }]);
-  fieldLine([{ label: [t('ได้รับของกลางโดยผู้นำส่ง')], val: cr.name, wt: 66 },
+  fieldLine([{ label: [t('ได้รับของกลางโดยผู้นำส่ง')], val: cr.full, wt: 66 },
     { label: [t('ตามหนังสือนำส่งที่')], val: N(ref), wt: 69 }]);
   fieldLine([{ label: [t('ลง')], val: N(thaiDate(s.docDate)), wt: 52 },
     { label: [t('จาก สภ.')], val: (s.station || '').replace(/^สภ\./, ''), wt: 57 },
@@ -1325,10 +1326,12 @@ function buildV13(s) {
 
   // ลงชื่อ: ซ้าย = ผู้นำส่ง (ชื่อ/ตำแหน่งจากข้อมูล), ขวา = กรรมการตามต้นแบบ
   const RC = 4320, SE = W - Math.max(...V13_COMMITTEE.map(c => wOf(c[2]))) - 40;
-  const x1 = wOf(b('ลงชื่อ')), sigEnd = 2610;
+  // ผู้ใช้กำหนด: คำว่า "ลงชื่อ" ของผู้นำส่ง = ยศอย่างย่อของผู้นำส่ง (ข้อ ๑๑ / พงส.ถ้าส่งเอง) — ยังไม่มียศ = "ลงชื่อ"
+  const sigWord = cr.rank || 'ลงชื่อ';
+  const x1 = wOf(b(sigWord)), sigEnd = Math.max(2610, x1 + 1400);
   const nameW = cr.name ? Math.max(sigEnd - x1, wOf('(' + cr.name + ')') + 200) : 0;
   const left = [
-    [b('ลงชื่อ'), { slotTo: sigEnd, dot: true }, b('ผู้นำส่ง')],
+    [b(sigWord), { slotTo: sigEnd, dot: true }, b('ผู้นำส่ง')],
     cr.name ? [{ to: x1 }, { slot: Math.min(nameW, RC - 120 - x1), val: '(' + cr.name + ')', dot: false }]
       : [{ to: x1 - wOf('(') }, t('('), { slotTo: sigEnd - wOf(')'), dot: true }, t(')')],
     [t('ตำแหน่ง'), { slotTo: Math.min(RC - 120, Math.max(2937, wOf('ตำแหน่ง') + wOf(cr.pos || '') + 300)), val: cr.pos, dot: true }]];
