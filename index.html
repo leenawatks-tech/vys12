@@ -564,8 +564,13 @@ function fillStatic() {
       `<select data-k="${k}.m" aria-label="เดือน">${opt('', 'เดือน')}${MONTHS.map((m, i) => opt(i + 1, m)).join('')}</select>` +
       `<select data-k="${k}.y" aria-label="ปี พ.ศ.">${opt('', 'ปี พ.ศ.')}${years.map(y => opt(y)).join('')}</select>`;
   }
+  // คำอธิบายใต้ตัวเลือก (ผู้ใช้กำหนด) — แสดงเฉพาะในฟอร์ม ไม่ลงเอกสาร วยส.๑๑/๑๒
+  const PURPOSE_HINTS = [
+    'สำหรับยาบ้าแบบเม็ดไม่เกิน 14 เม็ด หรือน้ำหนักสุทธิต่ำกว่า 1.5 กรัม, วัตถุเกล็ดใส (ไอซ์) หนักเฉพาะของกลางต่ำกว่า 0.375 กรัม',
+    'สำหรับยาบ้าตั้งแต่ 15 เม็ด หรือน้ำหนักสุทธิตั้งแต่ 1.5 กรัม, วัตถุเกล็ดใส (ไอซ์) หนักเฉพาะของกลางตั้งแต่ 0.375 กรัม'];
   $('#purposes').innerHTML = PURPOSES.map((p, i) =>
-    `<label class="opt"><input type="radio" name="purpose" value="${i}" data-k="purpose"><span>${esc(p)}</span></label>`).join('');
+    `<label class="opt"><input type="radio" name="purpose" value="${i}" data-k="purpose"><span>${esc(p)}` +
+    (PURPOSE_HINTS[i] ? `<br><small class="hint">${esc(PURPOSE_HINTS[i])}</small>` : '') + `</span></label>`).join('');
 }
 function refreshDays(k) {
   const o = state[k], sel = $(`[data-k="${k}.d"]`);
