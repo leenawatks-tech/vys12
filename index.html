@@ -372,6 +372,7 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
 
   <section class="card">
     <h2>ผู้มีอำนาจลงนามเอกสาร</h2>
+    <div class="field"><label for="f-signerRank">ยศหน้าลายมือชื่อ (แทนคำว่า "ลงชื่อ")</label><select id="f-signerRank" data-k="signer.rank"></select></div>
     <div class="field"><label>ชื่อในวงเล็บ ( )</label><input type="text" data-k="signer.name"></div>
     <div class="field"><label>ตำแหน่ง</label><input type="text" data-k="signer.pos"></div>
   </section>
@@ -506,7 +507,7 @@ function defaultState() {
     inv: { rank: '', name: '', pos: '' },
     facts: '', foundAt: '', drugs: [''], purpose: '',
     courier: { mode: '', rank: '', name: '', pos: '', id: '' },   // mode: 'self' = พงส.ส่งเอง (ไม่มีข้อ ๑๑) / 'assign' = มอบหมายผู้นำส่ง
-    signer: { name: '', pos: '' }, contactPhone: '',
+    signer: { rank: '', name: '', pos: '' }, contactPhone: '',
     v11: { size: 'A4' },                         // วยส.๑๑: ขนาดกระดาษ (ข้อ ๙/๑๐ ดึงจากรายการยาเสพติดของ วยส.๑๒ เสมอ)
     v11Date: { d: '', m: '', y: '' },            // วยส.๑๑ ข้อ ๑ วันที่ (ผู้ใช้เลือกเอง)
     view: 'v12',                                // เอกสารที่แสดง/พิมพ์/ดาวน์โหลด
@@ -548,6 +549,8 @@ function fillStatic() {
   const rankOpts = opt('', 'ยศ') + rankGroupsHtml('', POLICE_GROUPS);   // ข้อ ๖/๑๑ เป็นตำรวจเสมอ
   $('#f-invRank').innerHTML = rankOpts;       // ข้อ ๖
   $('#f-courierRank').innerHTML = rankOpts;   // ข้อ ๑๑
+  // ผู้ใช้กำหนด: ยศหน้าลายมือชื่อผู้มีอำนาจลงนาม = ยศตำรวจสัญญาบัตรอย่างย่อเท่านั้น (ไม่เลือก = แสดง "ลงชื่อ")
+  $('#f-signerRank').innerHTML = opt('', '— ไม่เลือก (แสดงคำว่า ลงชื่อ) —') + rankGroupsHtml('', SIGNER_GROUPS);
   const pad2 = n => String(n).padStart(2, '0');
   $('#f-incH').innerHTML = opt('', 'ชั่วโมง') + Array.from({ length: 24 }, (_, i) => opt(pad2(i))).join('');
   $('#f-incM').innerHTML = opt('', 'นาที') + Array.from({ length: 60 }, (_, i) => opt(pad2(i))).join('');
@@ -573,6 +576,9 @@ function refreshDays(k) {
 
 // ผู้กล่าวหา: ตำรวจ / ทหารบก / ทหารเรือ (ชาย-หญิง) · ข้อ ๖ และ ๑๑: ยศตำรวจเท่านั้น
 const POLICE_GROUPS = RANK_GROUPS.slice(0, 2);
+const COMMISSIONED = POLICE.slice(POLICE.indexOf('ร.ต.ต.'));          // ร.ต.ต. ขึ้นไป = สัญญาบัตร
+const SIGNER_GROUPS = [['ยศตำรวจสัญญาบัตร', COMMISSIONED.map(r => [r, r])],
+  ['ยศตำรวจสัญญาบัตร (หญิง)', COMMISSIONED.map(r => [r + 'หญิง', r + 'หญิง'])]];
 function rankGroupsHtml(cur, groups = RANK_GROUPS) {
   return groups.map(([label, list]) =>
     `<optgroup label="${label}">${list.map(([v, t]) => opt(v, t, v === cur)).join('')}</optgroup>`).join('');
@@ -948,7 +954,7 @@ function buildDoc(s) {
   const g = [];
   const G = (runs, o) => g.push(Object.assign({ type: 'p', runs: cleanRuns(runs) }, o));
   G([], {});                                     // เว้น ๑ บรรทัดก่อนลงชื่อ
-  G([R('ลงชื่อ')], { indL: 4820, jc: 'left' });
+  G([R(s.signer.rank || 'ลงชื่อ')], { indL: 4820, jc: 'left' });   // ยศสัญญาบัตรที่เลือก แทนคำว่า "ลงชื่อ"
   G([s.signer.name ? R('(' + s.signer.name + ')', { nb: true }) : R('(' + ' '.repeat(44) + ')')], { indL: 4253, jc: 'center' });
   G([R('ตำแหน่ง ' + N(s.signer.pos))], { indL: 4253, jc: 'center' });
   G([R('พนักงานสอบสวน ', { sz: 28 }), R(invFull(), { sz: 28, nb: true })], { indL: -794, jc: 'left', before: 240, sz: 28 });
