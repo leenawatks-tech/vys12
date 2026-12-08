@@ -411,7 +411,7 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
     <h2>ตั้งค่า</h2>
     <label class="check"><input type="checkbox" data-k="thaiDigits"> แสดงตัวเลขในเอกสารเป็นเลขไทย</label>
     <div class="hint" style="margin:2px 0 10px 26px">อายุผู้ต้องหาแสดงเป็นเลขไทยเสมอ ส่วนเลขหนังสือเดินทางแสดงตามที่พิมพ์ ·
-      รายการยาเสพติด (ข้อ ๙) แสดงตัวเลขตามที่พิมพ์ ยกเว้นตัวเลขหลังคำว่า “จำนวน” จะเป็นเลขไทย</div>
+      รายการยาเสพติด (ข้อ ๙) แสดงตัวเลขตามที่พิมพ์ ยกเว้นตัวเลขหลังคำว่า “จำนวน” และตัวเลขหลังคำว่า “น้ำหนัก” จนถึงหน่วย (มิลลิกรัม/กรัม/กิโลกรัม) จะเป็นเลขไทย</div>
   </section>
 </main>
 
@@ -481,7 +481,11 @@ const TH = '๐๑๒๓๔๕๖๗๘๙';
 const thai = s => String(s ?? '').replace(/[0-9]/g, d => TH[d]);
 const toArabic = s => String(s ?? '').replace(/[๐-๙]/g, d => TH.indexOf(d));
 // รายการยาเสพติด (ข้อ ๙): คงตัวเลขตามที่พิมพ์ ยกเว้นตัวเลขที่ตามหลังคำว่า "จำนวน" ให้เป็นเลขไทย (ผู้ใช้กำหนด)
-const thaiQty = s => String(s ?? '').replace(/จำนวน(\s*)(\d[\d,.]*)/g, (m, sp, n) => 'จำนวน' + sp + thai(n));
+// และตัวเลขหลังคำว่า "น้ำหนัก" จนถึงหน่วย มิลลิกรัม/กรัม/กิโลกรัม (ผู้ใช้กำหนด) เช่น น้ำหนักรวมซองประมาณ 1.20 กรัม → ๑.๒๐ กรัม
+const WEIGHT_RE = /น(?:้ำ|ํ้า|ำ้)หนัก[^\n]{0,60}?(?:มิลลิกรัม|กิโลกรัม|กรัม)/g;
+const thaiQty = s => String(s ?? '')
+  .replace(/จำนวน(\s*)(\d[\d,.]*)/g, (m, sp, n) => 'จำนวน' + sp + thai(n))
+  .replace(WEIGHT_RE, thai);
 const drugText = (s, v) => (s.thaiDigits ? thaiQty(v) : String(v ?? ''));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NOW = new Date();
