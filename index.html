@@ -143,6 +143,8 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
 .formno.bar{text-align:center;white-space:nowrap}
 .formno.bar .bt{font-weight:700;text-decoration:underline;text-underline-offset:.12em}
 .formno.bar .fn{position:absolute;right:0;top:0}
+.formno.hl{white-space:nowrap}
+.formno.hl .fn{position:absolute;right:0;top:0}
 .v11r{display:flex;border-bottom:.5pt solid #000}
 .v11c{flex:1 1 0;min-width:0;display:flex;align-items:center}
 .v11r.two .v11c:first-child{border-right:.5pt solid #000}
@@ -398,6 +400,13 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
     <div class="adder"><button class="btn line small" type="button" id="showV11">ดูตัวอย่าง วยส.๑๑</button></div>
   </section>
 
+  <section class="card" id="card-v13">
+    <h2>วยส.๑๓ · แบบตรวจรับของกลางยาเสพติด</h2>
+    <div class="hint">ใช้ข้อมูลชุดเดียวกัน: ผู้นำส่ง (ข้อ ๑๑ หรือพนักงานสอบสวนถ้าส่งเอง) · เลขที่หนังสือ · วันที่หนังสือ · สภ. · เลขคดี · ผู้ต้องหา · พนักงานสอบสวน
+      — ส่วนของเจ้าหน้าที่ พฐ.จว.เลย เว้นว่างไว้เขียนเอง</div>
+    <div class="adder"><button class="btn line small" type="button" id="showV13">ดูตัวอย่าง วยส.๑๓</button></div>
+  </section>
+
   <section class="card">
     <h2>ตั้งค่า</h2>
     <label class="check"><input type="checkbox" data-k="thaiDigits"> แสดงตัวเลขในเอกสารเป็นเลขไทย</label>
@@ -411,6 +420,7 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
     <div class="docsw" role="group" aria-label="เลือกเอกสาร">
       <button type="button" data-view="v12">วยส.๑๒ บันทึกข้อความ</button>
       <button type="button" data-view="v11">วยส.๑๑ ฉลากปิดภาชนะ</button>
+      <button type="button" data-view="v13">วยส.๑๓ แบบตรวจรับ</button>
     </div>
     <span id="pageCount"></span>
   </div>
@@ -684,7 +694,7 @@ function updateV11Info(geo) {
       (geo.W > geo.H ? ' · ตอนพิมพ์ให้ตั้งกระดาษเป็นแนวนอน' : '');
 }
 function setView(v) {
-  state.view = v === 'v11' ? 'v11' : 'v12';
+  state.view = v === 'v11' || v === 'v13' ? v : 'v12';
   $$('.docsw button').forEach(b => b.classList.toggle('on', b.dataset.view === state.view));
   saveState();
   render();
@@ -782,11 +792,12 @@ function bindUI() {
     toast('เริ่มฉบับใหม่แล้ว');
   };
   // ตรวจเลือกประเภทเลขเอกสารผู้ต้องหาเฉพาะ วยส.๑๒ (วยส.๑๑ ไม่ใช้เลขเอกสาร)
-  const ok = () => state.view === 'v11' || validate();
+  const ok = () => state.view !== 'v12' || validate();
   $('#btnPrint').onclick = () => { if (!ok()) return; showPreviewForOutput(); render(); window.print(); };
   $('#btnDocx').onclick = () => { if (!ok()) return; downloadDocx(); };
   $$('.docsw button').forEach(b => b.onclick = () => setView(b.dataset.view));
   $('#showV11').onclick = () => { setView('v11'); if (getComputedStyle($('.mtabs')).display !== 'none') setTab('preview'); };
+  $('#showV13').onclick = () => { setView('v13'); if (getComputedStyle($('.mtabs')).display !== 'none') setTab('preview'); };
   window.addEventListener('beforeprint', () => { showPreviewForOutput(); render(); });
   window.addEventListener('afterprint', restoreTab);
   $$('.mtabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
@@ -1194,9 +1205,145 @@ function layoutV11(s, P, f, sig, bar) {
   return blocks;
 }
 
+/* =====================================================================
+   วยส.๑๓ แบบตรวจรับของกลางยาเสพติดและการตรวจพิสูจน์เบื้องต้น (ต้นแบบ วยส-13.docx, A4 หน้าเดียว 14 pt)
+   ส่วนบน (ผู้นำส่ง หนังสือนำส่ง วันที่ สภ. เลขคดี ผู้ต้องหา พงส.) + ผู้นำส่งลงชื่อ ดึงจากข้อมูลชุดเดียวกับ วยส.๑๑/๑๒
+   ส่วนของเจ้าหน้าที่ พฐ.จว.เลย เป็นช่องว่างตามต้นแบบ
+   ทุกตำแหน่งเป็น twip จากขอบซ้ายเนื้อความ: ข้อความวางต่อกัน ช่อง/ระยะเว้นใช้ blank (Word = แท็บกึ่งกลาง+แท็บซ้าย)
+   ===================================================================== */
+const V13_GEO = { W: 210, H: 297, L: 2.54, R: 1.27, T: 1.739, B: 0.5, hd: 0.635, font: 22, sz: 28, hsz: 44,
+  headL: 'รายงานที่ ......................', short: 'A4', label: 'A4' };
+const V13_COMMITTEE = [            // กรรมการตามต้นแบบ (ยศ, ชื่อ, หน้าที่)
+  ['พ.ต.ท.', 'รวิพัธน์ เปี่ยมปริยะฉัตร', 'กรรมการตรวจรับและสุ่มตัวอย่าง'],
+  ['พ.ต.ต.หญิง', 'สุมนา สาลีศรี', 'กรรมการตรวจรับและสุ่มตัวอย่าง'],
+  ['ร.ต.อ.', 'ลีนวัฒน์ เขียวสังข์', 'กรรมการตรวจรับและสุ่มตัวอย่าง'],
+  ['ร.ต.อ.', 'สมมาศ ขุนชานนท์', 'กรรมการตรวจรับและสุ่มตัวอย่าง'],
+  ['ร.ต.อ.', 'วิชัย ชมภูสาร', 'กรรมการตรวจรับ/พยาน'],
+  ['ร.ต.ท.', 'สมัย ตะนะสอน', 'กรรมการตรวจรับ/พยาน']];
+function v13Courier(s) {           // ผู้นำส่ง: มอบหมาย = ข้อ ๑๑, พงส.ส่งเอง = ข้อ ๖
+  const m = s.courier.mode;
+  if (m === 'assign') return { name: joinName(s.courier.rank, s.courier.name), pos: s.courier.pos || '' };
+  if (m === 'self') return { name: joinName(s.inv.rank, s.inv.name), pos: s.inv.pos || '' };
+  return { name: '', pos: '' };
+}
+function buildV13(s) {
+  const N = v => (s.thaiDigits ? thai(v) : String(v ?? ''));
+  const g = V13_GEO, SZ = g.sz;
+  const W = twMm(g.W) - twCm(g.L) - twCm(g.R) - 20;     // ขอบขวาที่ใช้ได้ (เผื่อ 20 tw)
+  const out = [];
+  const t = (x, o) => R(x, Object.assign({ sz: SZ }, o));
+  const b = (x, o) => t(x, Object.assign({ b: true }, o));
+  const bu = x => b(x, { u: true });
+  const wOf = (...rs) => runsWidthTw(rs.map(r => typeof r === 'string' ? t(r) : r));
+  // items: run | {to} = เว้นถึงตำแหน่ง | {slot, val, dot} = ช่องกว้าง slot | {slotTo, val, dot} = ช่องถึงตำแหน่ง
+  const line = (items, o) => {
+    const runs = []; let x = 0;
+    const blank = (w, val, dot) => { runs.push({ t: val || '', sz: SZ, blank: w, c: x + Math.round(w / 2), e: x + w, nodot: !dot }); x += w; };
+    for (const it of items) {
+      if (it.to != null) { if (it.to - x > 30) blank(it.to - x, '', false); continue; }
+      if (it.slot != null || it.slotTo != null) {
+        const need = it.val ? wOf(it.val) + 240 : 0;
+        blank(Math.max(it.slot != null ? it.slot : it.slotTo - x, need, 200), it.val, it.dot); continue;
+      }
+      runs.push(it); x += wOf(it);
+    }
+    out.push(Object.assign({ type: 'p', runs, sz: SZ, jc: 'left' }, o));
+    return x;
+  };
+  // แถวช่องกรอกแบบต้นแบบ: แบ่งที่ว่างตามสัดส่วนจุดในต้นแบบ ถ้าข้อมูลยาวเกินบรรทัดให้ขึ้นบรรทัดใหม่ทีละช่อง
+  const fieldLine = segs => {
+    const lab = sg => wOf(...sg.label), need = sg => (sg.val ? wOf(sg.val) + 300 : 600);
+    const groups = [[]]; let used = 0;
+    for (const sg of segs) {
+      const n = lab(sg) + need(sg);
+      if (groups[groups.length - 1].length && used + n > W) { groups.push([]); used = 0; }
+      groups[groups.length - 1].push(sg); used += n;
+    }
+    for (const gr of groups) {
+      if (gr.length === 1 && lab(gr[0]) + need(gr[0]) > W) {   // ยาวเกินบรรทัดเดียว: พิมพ์ต่อกันให้ตัดบรรทัดเอง
+        out.push({ type: 'p', runs: cleanRuns([...gr[0].label, t(' ' + gr[0].val)]), sz: SZ, jc: 'left' });
+        continue;
+      }
+      const free = W - gr.reduce((a, sg) => a + lab(sg), 0), tot = gr.reduce((a, sg) => a + sg.wt, 0);
+      let ws = gr.map(sg => Math.max(need(sg), free * sg.wt / tot));
+      const over = ws.reduce((a, v) => a + v, 0) - free;
+      if (over > 0) {
+        const slack = gr.map((sg, i) => ws[i] - need(sg)), ts = slack.reduce((a, v) => a + v, 0) || 1;
+        ws = ws.map((w, i) => w - over * slack[i] / ts);
+      }
+      line(gr.flatMap((sg, i) => [...sg.label, { slot: Math.floor(ws[i]), val: sg.val, dot: true }]));
+    }
+  };
+
+  const ref = (s.refA || s.refB) ? `${s.refA}/${s.refB}` : '';
+  const cr = v13Courier(s);
+  const sus = s.suspects.map(p => (p.name || '').trim()).filter(Boolean).join(' และ ');
+
+  line([bu('แบบตรวจรับของกลางยาเสพติดและการตรวจพิสูจน์เบื้องต้น')], { jc: 'center' });
+  line([b('วันที่ตรวจรับ'), { slotTo: 3215, dot: true }]);
+  fieldLine([{ label: [t('ได้รับของกลางโดยผู้นำส่ง')], val: cr.name, wt: 66 },
+    { label: [t('ตามหนังสือนำส่งที่')], val: N(ref), wt: 69 }]);
+  fieldLine([{ label: [t('ลง')], val: N(thaiDate(s.docDate)), wt: 52 },
+    { label: [t('จาก สภ.')], val: (s.station || '').replace(/^สภ\./, ''), wt: 57 },
+    { label: [t('เลขที่คดี')], val: s.caseNo ? N(`${s.caseNo}/${s.caseYear}`) : '', wt: 66 }]);
+  fieldLine([{ label: [t('ชื่อ ผู้ต้องหา ')], val: sus, wt: 82 },
+    { label: [t('ชื่อพนักงานสอบสวน')], val: joinName(s.inv.rank, s.inv.name), wt: 70 }]);
+
+  line([bu('รายละเอียดของกลาง'), b('(สำหรับเจ้าหน้าที่ พฐ.จว.เลย)')]);
+  line([bu('ลักษณะหีบห่อภายนอก')]);
+  for (const [k, u] of [['ซอง', 'ซอง'], ['กล่อง', 'กล่อง']])
+    line([{ to: 720 }, b(k), t('กระดาษสี'), { slotTo: 3281, dot: true }, t('ปิดผนึกด้วยฉลากตามแบบ วยส.11 จำนวน'), { slot: 825, dot: true }, t(u)]);
+  line([{ to: 720 }, b('น้ำหนักรวมหีบห่อ '), { slotTo: 4385, dot: true }, t('กรัม/กิโลกรัม')]);
+  line([bu('ของกลางเป็น')]);
+  const wt = [{ to: 6044 }, t('น้ำหนัก'), { slotTo: 8060, dot: true }, t('กรัม/กิโลกรัม')];
+  for (const n of ['1', '2'])
+    line([{ to: 720 }, t(n + '.วัตถุเม็ดกลมแบนสี'), { slotTo: 3934, dot: true }, t('จำนวน'), { slotTo: 5661, dot: true }, t('เม็ด'), ...wt]);
+  line([{ to: 720 }, t('3.วัตถุเกล็ดสี'), { slotTo: 2327, dot: true }, t('บรรจุ'), { slotTo: 3934, dot: true }, t('จำนวน'), { slotTo: 5925, dot: true }, ...wt]);
+  line([{ to: 720 }, t('4.'), { slotTo: 5925, dot: true }, ...wt]);
+
+  // การสุ่มตัวอย่าง ๖ ชุด (๓ คอลัมน์ x ๒) — เลขข้อ + น้ำหนักสุ่ม/ใช้ตรวจ/ที่เหลือ ปลายช่องตรงกันในแต่ละคอลัมน์
+  line([bu('การสุ่มตัวอย่าง')]);
+  const lw = wOf('น้ำหนักที่เหลือ');
+  const cols = [{ no: 720, x: 720 + wOf('1.) ') }, { no: 3500, x: 4100 }, { no: 6700, x: 7300 }];
+  for (const base of [0, 3]) {
+    ['น้ำหนักสุ่ม ', 'น้ำหนักใช้ตรวจ', 'น้ำหนักที่เหลือ'].forEach((lb, row) => {
+      line(cols.flatMap((c, i) => [{ to: row === 0 ? c.no : c.x }, ...(row === 0 ? [t(`${base + i + 1}.) `), { to: c.x }] : []),
+        t(lb), { slotTo: c.x + lw + 760, dot: true }, t('กรัม')]));
+    });
+  }
+
+  line([bu('ผลการทดสอบเบื้องต้นด้วยน้ำยาเคมี')]);
+  const RS = [1834, 4088, 6002, 7924], RW = 1216;
+  line(['Marquis', 'Simon', 'Mecke', 'Chloride'].flatMap((n, i) => [{ to: RS[i] }, { slot: RW, val: n, dot: false }]));
+  line([t('เกิดปฏิกิริยาให้ผลเป็นสี'), ...RS.flatMap(x => [{ to: x }, { slot: RW, dot: true }])]);
+  line([t('ได้ทำการตรวจรับและตรวจพิสูจน์เบื้องต้นต่อหน้าผู้นำส่งถูกต้องตามรายละเอียดดังกล่าวข้างต้น เมื่อวันที่ '), { slotTo: W, dot: true }]);
+  line([t('เวลา'), { slotTo: 1213, dot: true }, t('น.   จึงร่วมลงลายมือชื่อไว้เป็นหลักฐาน')]);
+
+  // ลงชื่อ: ซ้าย = ผู้นำส่ง (ชื่อ/ตำแหน่งจากข้อมูล), ขวา = กรรมการตามต้นแบบ
+  const RC = 4320, SE = W - Math.max(...V13_COMMITTEE.map(c => wOf(c[2]))) - 40;
+  const x1 = wOf(b('ลงชื่อ')), sigEnd = 2610;
+  const nameW = cr.name ? Math.max(sigEnd - x1, wOf('(' + cr.name + ')') + 200) : 0;
+  const left = [
+    [b('ลงชื่อ'), { slotTo: sigEnd, dot: true }, b('ผู้นำส่ง')],
+    cr.name ? [{ to: x1 }, { slot: Math.min(nameW, RC - 120 - x1), val: '(' + cr.name + ')', dot: false }]
+      : [{ to: x1 - wOf('(') }, t('('), { slotTo: sigEnd - wOf(')'), dot: true }, t(')')],
+    [t('ตำแหน่ง'), { slotTo: Math.min(RC - 120, Math.max(2937, wOf('ตำแหน่ง') + wOf(cr.pos || '') + 300)), val: cr.pos, dot: true }]];
+  let li = 0;
+  V13_COMMITTEE.forEach(([rank, name, role], i) => {
+    const xs = RC + wOf('ลงชื่อ ' + rank);
+    line([...(left[li++] || []), { to: RC }, t('ลงชื่อ ' + rank), { slotTo: SE, dot: true }, t(role)]);
+    line([...(left[li++] || []), { to: xs }, { slot: SE - xs, val: '(' + name + ')', dot: false }]);
+  });
+  line([t('น้ำหนักที่ใช้ในการตรวจวิเคราะห์ '), { slotTo: 4750, dot: true }, t('กรัม')]);
+  line([{ to: 1090 }, t('(ลงชื่อ)'), { slotTo: 4730, dot: true }, t('ผู้ตรวจพิสูจน์/ร้องขอ')]);
+  out.geo = Object.assign({}, g);
+  return out;
+}
+
 const VIEWS = {
   v12: { build: buildDoc, cls: '', pno: true, head: 'แบบ วยส. ๑๒', file: 'วยส12' },   // head ของ วยส.๑๒ แสดงเฉพาะหน้าแรก
-  v11: { build: buildV11, cls: 'v11', pno: false, head: 'แบบ วยส. ๑๑', file: 'วยส11' }   // ขนาดหน้าอยู่ใน blocks.geo
+  v11: { build: buildV11, cls: 'v11', pno: false, head: 'แบบ วยส. ๑๑', file: 'วยส11' },   // ขนาดหน้าอยู่ใน blocks.geo
+  v13: { build: buildV13, cls: 'v13', pno: false, head: 'แบบ วยส.-13', file: 'วยส13' }   // หัวกระดาษ: รายงานที่ (ซ้าย) + แบบ วยส.-13 (ขวา)
 };
 const curView = () => VIEWS[state.view] || VIEWS.v12;
 
@@ -1262,7 +1409,8 @@ function paraEl(bl) {
     }
     if (r.blank) {                               // ช่องจุดกว้างคงที่ ค่าอยู่กลางช่อง (ตรงกับแท็บกึ่งกลางใน Word)
       const k = document.createElement('span'); k.className = 'blank'; k.style.width = tw(r.blank);
-      const fill = r.nodot ? '' : DOTS;           // nodot = เว้นที่ว่างเปล่า ๆ (ฉลาก วยส.๑๑ ไม่ใช้จุด)
+      // nodot = เว้นที่ว่างเปล่า ๆ (ฉลาก วยส.๑๑ ไม่ใช้จุด); มีค่าแต่ไม่มีจุด (วยส.๑๓) ใส่ช่องว่างไว้ให้แนวฐานตัวอักษรไม่เลื่อน
+      const fill = r.nodot ? (r.t ? ' ' : '') : DOTS;
       k.innerHTML = `<span class="f">${fill}</span><span class="v">${esc(r.t)}</span><span class="f">${fill}</span>`;
       target.append(k); continue;
     }
@@ -1410,6 +1558,10 @@ function render() {
         h.className = 'formno bar'; h.style.left = g.L + 'cm';
         h.innerHTML = `<span class="bt">${esc(V11_TITLE)}</span><span class="fn">${esc(view.head)}</span>`;
       }
+      if (g.headL) {                            // วยส.๑๓: รายงานที่ ชิดซ้าย + แบบ วยส.-13 ชิดขวา
+        h.className = 'formno hl'; h.style.left = g.L + 'cm';
+        h.innerHTML = `<span>${esc(g.headL)}</span><span class="fn">${esc(view.head)}</span>`;
+      }
       pg.append(h);
       Object.assign(body.style, { left: g.L + 'cm', right: g.R + 'cm', top: g.T + 'cm',
         height: (pageHmm / 10 - g.T - g.B).toFixed(3) + 'cm' });
@@ -1453,7 +1605,8 @@ function runXml(r, sp, psz) {
   const sz = r.sz || psz || 32;
   const tabR = `<w:r><w:rPr>${FONT}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:tab/></w:r>`;
   if (r.lead) return (r.wrap ? '<w:r><w:br/></w:r>' : '') + tabR;   // แท็บขวาแบบมีจุดนำถึงสุดช่อง
-  if (r.blank) return tabR + (r.t ? runXml(R(r.t), sp, psz) : '') + tabR;   // แท็บกึ่งกลาง + แท็บซ้าย (มีจุดนำทั้งคู่)
+  // แท็บกึ่งกลาง + แท็บซ้าย (มีจุดนำทั้งคู่); ช่องว่างเปล่าใช้แท็บซ้ายตัวเดียว (Word เว้นช่องกลางเส้นจุดถ้าใช้ ๒ แท็บ)
+  if (r.blank) return r.t ? tabR + runXml(R(r.t), sp, psz) + tabR : tabR;
   // nb: เว้นวรรคเป็น no-break space และขีดเป็น non-breaking hyphen เพื่อไม่ให้ Word ตัดขึ้นบรรทัดใหม่กลางเลข
   const body = r.nb
     ? r.t.replace(/ /g, ' ').split('-').map(x => `<w:t xml:space="preserve">${xesc(x)}</w:t>`).join('<w:noBreakHyphen/>')
@@ -1470,7 +1623,7 @@ function paraXml(bl, keepNext) {
   const tabs = [];
   if (bl.tabAt != null) tabs.push({ v: 'left', pos: bl.tabAt });
   for (const r of bl.runs) {
-    if (r.blank) tabs.push({ v: 'center', pos: r.c, dot: !r.nodot }, { v: 'left', pos: r.e, dot: !r.nodot });
+    if (r.blank) tabs.push(...(r.t ? [{ v: 'center', pos: r.c, dot: !r.nodot }] : []), { v: 'left', pos: r.e, dot: !r.nodot });
     if (r.lead) tabs.push({ v: 'right', pos: bl.leadAt, dot: 1 });
   }
   if (tabs.length) pp += '<w:tabs>' + tabs.sort((a, b) => a.pos - b.pos)
@@ -1527,7 +1680,7 @@ function documentXml(blocks, g) {
 }
 function docxFiles(blocks, v11) {              // v11 = blocks.geo ของ วยส.๑๑ (ไม่มี = วยส.๑๒)
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-  const hsz = v11 ? v11.sz : 32;
+  const hsz = v11 ? (v11.hsz || v11.sz) : 32;
   const v11W = v11 ? twMm(v11.W) - twCm(v11.L) - twCm(v11.R) : 0;   // ความกว้างเนื้อความ (เท่ากับตาราง)
   const hdrRun = t => `<w:r><w:rPr>${FONT}<w:sz w:val="${hsz}"/><w:szCs w:val="${hsz}"/><w:cs/></w:rPr>${t}</w:r>`;
   return {
@@ -1537,7 +1690,10 @@ function docxFiles(blocks, v11) {              // v11 = blocks.geo ของ ว
     'word/document.xml': documentXml(blocks, v11),
     'word/styles.xml': X + `<w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr>${FONT}<w:sz w:val="32"/><w:szCs w:val="32"/><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="th-TH"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:widowControl w:val="0"/><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/><w:unhideWhenUsed/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`,
     'word/settings.xml': X + `<w:settings ${W_NS}><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat><w:themeFontLang w:val="en-US" w:bidi="th-TH"/></w:settings>`,
-    'word/header1.xml': v11 && v11.titleBar      // ชื่อฉลากที่แท็บกึ่งกลาง + แบบ วยส. ๑๑ ที่แท็บชิดขวา (บรรทัดเดียวกัน)
+    'word/header1.xml': v11 && v11.headL         // วยส.๑๓: รายงานที่ ชิดซ้าย + แท็บขวา แบบ วยส.-13
+      ? X + `<w:hdr ${W_NS}><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="${v11W}"/></w:tabs><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>` +
+        `${hdrRun(`<w:t xml:space="preserve">${xesc(v11.headL)}</w:t>`)}${hdrRun('<w:tab/>')}${hdrRun(`<w:t xml:space="preserve">${xesc(VIEWS.v13.head)}</w:t>`)}</w:p></w:hdr>`
+      : v11 && v11.titleBar     // ชื่อฉลากที่แท็บกึ่งกลาง + แบบ วยส. ๑๑ ที่แท็บชิดขวา (บรรทัดเดียวกัน)
       ? X + `<w:hdr ${W_NS}><w:p><w:pPr><w:tabs><w:tab w:val="center" w:pos="${Math.round(v11W / 2)}"/><w:tab w:val="right" w:pos="${v11W}"/></w:tabs>` +
         `<w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${hdrRun('<w:tab/>')}` +
         `<w:r><w:rPr>${FONT}<w:b/><w:bCs/><w:u w:val="single"/><w:sz w:val="${hsz}"/><w:szCs w:val="${hsz}"/><w:cs/></w:rPr><w:t xml:space="preserve">${V11_TITLE}</w:t></w:r>` +
