@@ -1320,7 +1320,9 @@ function buildV13(s) {
     { label: [t('ตามหนังสือนำส่งที่')], val: N(ref), wt: 69 }]);
   fieldLine([{ label: [t('ลง')], val: N(thaiDate(s.docDate)), wt: 52 },
     { label: [t('จาก สภ.')], val: (s.station || '').replace(/^สภ\./, ''), wt: 57 },
-    { label: [t('เลขที่คดี')], val: s.caseNo ? N(`${s.caseNo}/${s.caseYear}`) : '', wt: 66 }]);
+    { label: [t('เลขที่คดี')], val: s.caseNo ? N(`${s.caseNo}/${s.caseYear}`) : '', wt: 66 },
+    // ผู้ใช้ขอ: ยึดทรัพย์เลขที่ ต่อจากเลขที่คดี (ข้อมูลเดียวกับข้อ ๔ ของ วยส.๑๑)
+    { label: [t('ยึดทรัพย์เลขที่')], val: (s.seizeA || s.seizeB) ? N(`${s.seizeA}/${s.seizeB}`) : '', wt: 66 }]);
   fieldLine([{ label: [t('ชื่อ ผู้ต้องหา ')], val: sus, wt: 82 },
     { label: [t('ชื่อพนักงานสอบสวน')], val: joinName(s.inv.rank, s.inv.name), wt: 70 }]);
 
