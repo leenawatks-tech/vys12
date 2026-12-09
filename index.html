@@ -1734,7 +1734,7 @@ function documentXml(blocks, g) {
   const exR = sh ? PW - ox - twMm(g.W) : 0, exB = sh ? PH - oy - twMm(g.H) : 0;
   const sect = g
     ? `<w:sectPr>${g.noHead ? '' : '<w:headerReference w:type="default" r:id="rIdH1"/>'}<w:pgSz w:w="${PW}" w:h="${PH}"${PW > PH ? ' w:orient="landscape"' : ''}/>` +
-      `<w:pgMar w:top="${oy + twCm(g.T)}" w:right="${exR + twCm(g.R)}" w:bottom="${exB + twCm(g.B)}" w:left="${ox + twCm(g.L)}" w:header="${oy + twCm(g.hd)}" w:footer="0" w:gutter="0"/>` +
+      `<w:pgMar w:top="${oy + twCm(g.T)}" w:right="${exR + twCm(g.R)}" w:bottom="${exB + twCm(g.B)}" w:left="${ox + twCm(g.L)}" w:header="${g.noHead ? 0 : oy + twCm(g.hd)}" w:footer="0" w:gutter="0"/>` +   // วยส.๑๑: ผู้ใช้ให้ระยะหัว/ท้ายกระดาษ = 0
       `</w:sectPr>`
     : `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:headerReference w:type="first" r:id="rIdH2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="851" w:right="1134" w:bottom="709" w:left="1701" w:header="${V12_HDR}" w:footer="425" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/><w:titlePg/></w:sectPr>`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
