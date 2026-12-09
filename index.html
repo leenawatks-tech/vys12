@@ -1228,8 +1228,9 @@ function v13Courier(s) {           // ผู้นำส่ง: มอบหม�
   const m = s.courier.mode;
   // full = ยศ+ชื่อ (บรรทัดผู้นำส่งด้านบน), rank/name แยกกัน (ช่องลงชื่อ: ยศแทนคำว่า "ลงชื่อ", ในวงเล็บเฉพาะชื่อ)
   const p = m === 'assign' ? s.courier : m === 'self' ? s.inv : null;
-  if (!p) return { full: '', rank: '', name: '', pos: '' };
-  return { full: joinName(p.rank, p.name), rank: String(p.rank || '').split('|')[0], name: (p.name || '').trim(), pos: p.pos || '' };
+  if (!p) return { full: '', rank: '', name: '', pos: '', id: '' };
+  return { full: joinName(p.rank, p.name), rank: String(p.rank || '').split('|')[0], name: (p.name || '').trim(), pos: p.pos || '',
+    id: m === 'assign' ? (s.courier.id || '') : '' };   // พงส.ส่งเอง: ไม่มีช่องเลขบัตรในฟอร์ม → เว้นจุดไว้เขียนเอง
 }
 function buildV13(s) {
   const N = v => (s.thaiDigits ? thai(v) : String(v ?? ''));
@@ -1334,7 +1335,9 @@ function buildV13(s) {
     [b(sigWord), { slotTo: sigEnd, dot: true }, b('ผู้นำส่ง')],
     cr.name ? [{ to: x1 }, { slot: Math.min(nameW, RC - 120 - x1), val: '(' + cr.name + ')', dot: false }]
       : [{ to: x1 - wOf('(') }, t('('), { slotTo: sigEnd - wOf(')'), dot: true }, t(')')],
-    [t('ตำแหน่ง'), { slotTo: Math.min(RC - 120, Math.max(2937, wOf('ตำแหน่ง') + wOf(cr.pos || '') + 300)), val: cr.pos, dot: true }]];
+    [t('ตำแหน่ง'), { slotTo: Math.min(RC - 120, Math.max(2937, wOf('ตำแหน่ง') + wOf(cr.pos || '') + 300)), val: cr.pos, dot: true }],
+    // ผู้ใช้กำหนด: เลขบัตรประชาชนผู้นำส่ง ใต้บรรทัดตำแหน่ง
+    [t('เลขบัตรประจำตัวประชาชน'), { slotTo: RC - 120, val: N(cr.id), dot: true }]];
   let li = 0;
   V13_COMMITTEE.forEach(([rank, name, role], i) => {
     const xs = RC + wOf('ลงชื่อ ' + rank);
