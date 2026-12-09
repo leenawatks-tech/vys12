@@ -361,7 +361,7 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
   <section class="card">
     <h2><span class="no">๑๑</span>ผู้นำส่งยาเสพติดของกลาง <span class="req">*</span></h2>
     <div class="opts" id="courierMode" role="radiogroup" aria-label="ผู้นำส่งยาเสพติดของกลาง">
-      <label class="opt"><input type="radio" name="courierMode" value="self" data-k="courier.mode"><span>๑. พนักงานสอบสวนส่งของกลางยาเสพติดเอง<br><small class="hint">ในเอกสารจะไม่มีข้อ ๑๑</small></span></label>
+      <label class="opt"><input type="radio" name="courierMode" value="self" data-k="courier.mode"><span>๑. พนักงานสอบสวนส่งของกลางยาเสพติดเอง</span></label>
       <label class="opt"><input type="radio" name="courierMode" value="assign" data-k="courier.mode"><span>๒. พนักงานสอบสวนมอบหมายให้ข้าราชการตำรวจในสังกัดเดียวกันเป็นผู้นำส่งของกลางยาเสพติด</span></label>
     </div>
     <div class="hint" id="courierHint">เลือกผู้นำส่งก่อน จึงจะพิมพ์หรือดาวน์โหลด วยส.๑๒ ได้</div>
@@ -755,10 +755,15 @@ function syncForm() {
 }
 const invFull = () => joinName(state.inv.rank, state.inv.name);
 function updateEcho() { $('#invEcho').textContent = invFull() || '–'; }
-// ข้อ ๑๑: ช่องกรอกผู้นำส่งแสดงเฉพาะเมื่อเลือก "มอบหมาย"
-function updateCourier() {
-  const m = state.courier.mode;
-  $('#courierFields').style.display = m === 'assign' ? '' : 'none';
+// ข้อ ๑๑: ผู้ใช้กำหนด (2026-12-10) ทั้ง "ส่งเอง" และ "มอบหมาย" แสดงช่องกรอกผู้นำส่งและข้อ ๑๑ ในเอกสารเหมือนกัน
+// เลือก "ส่งเอง" ครั้งแรกขณะช่องผู้นำส่งว่าง → เติมยศ/ชื่อ/ตำแหน่งของพนักงานสอบสวนให้ (แก้ได้)
+function updateCourier(fromUser) {
+  const m = state.courier.mode, c = state.courier;
+  if (fromUser && m === 'self' && !c.name && !c.rank) {
+    Object.assign(c, { rank: state.inv.rank || '', name: state.inv.name || '', pos: state.inv.pos || '' });
+    for (const k of ['rank', 'name', 'pos']) { const el = document.querySelector(`[data-k="courier.${k}"]`); if (el) el.value = c[k]; }
+  }
+  $('#courierFields').style.display = m ? '' : 'none';
   $('#courierHint').style.display = m ? 'none' : '';
   if (m) $('#courierMode').classList.remove('err');
 }
@@ -783,7 +788,7 @@ function onField(e) {
     }
     if (/^(docDate|incDate|v11Date)\.(m|y)$/.test(k)) refreshDays(k.split('.')[0]);
     if (k.startsWith('inv.')) updateEcho();
-    if (k === 'courier.mode') updateCourier();
+    if (k === 'courier.mode') updateCourier(true);
   } else if (el.dataset.list) {
     const list = el.dataset.list, i = +el.dataset.i, f = el.dataset.f;
     if (list === 'drugs' || list === 'charges') state[list][i] = el.value;
@@ -999,8 +1004,8 @@ function buildDoc(s) {
   });
 
   P([B('๑๐. จุดประสงค์ในการตรวจพิสูจน์')], Object.assign({ keepNext: true }, ITEM));
-  // พงส.ส่งเอง → ไม่มีข้อ ๑๑ ให้ข้อ ๑๐.๑ ติดกับส่วนลงชื่อแทน
-  const selfSend = s.courier.mode === 'self';
+  // ผู้ใช้กำหนด: ข้อ ๑๑ แสดงทั้งกรณี พงส.ส่งเอง และ มอบหมาย (ยังไม่เลือก = แสดงเป็นช่องว่างเหมือนเดิม)
+  const selfSend = false;
   P([B('๑๐.๑'), TAB, R(s.purpose !== '' && PURPOSES[+s.purpose] ? PURPOSES[+s.purpose] : '')], Object.assign({ before: 120, keepNext: selfSend }, SUB));
 
   if (!selfSend) P([B('๑๑. โดยมอบหมายให้'), R(' '), R(joinName(s.courier.rank, s.courier.name), { nb: true }), R(' '), B('ตำแหน่ง'), R(' ' + N(s.courier.pos) + ' '),
@@ -1280,10 +1285,12 @@ const V13_COMMITTEE = [            // กรรมการตามต้นแ
 function v13Courier(s) {           // ผู้นำส่ง: มอบหมาย = ข้อ ๑๑, พงส.ส่งเอง = ข้อ ๖
   const m = s.courier.mode;
   // full = ยศ+ชื่อ (บรรทัดผู้นำส่งด้านบน), rank/name แยกกัน (ช่องลงชื่อ: ยศแทนคำว่า "ลงชื่อ", ในวงเล็บเฉพาะชื่อ)
-  const p = m === 'assign' ? s.courier : m === 'self' ? s.inv : null;
+  // ทั้งสองแบบใช้ช่องผู้นำส่ง (ข้อ ๑๑) · ส่งเองแต่ยังไม่กรอกชื่อ → ใช้ข้อมูลพนักงานสอบสวน
+  const c = s.courier, useC = m === 'assign' || (m === 'self' && (c.name || c.rank));
+  const p = useC ? c : m === 'self' ? s.inv : null;
   if (!p) return { full: '', rank: '', name: '', pos: '', id: '' };
   return { full: joinName(p.rank, p.name), rank: String(p.rank || '').split('|')[0], name: (p.name || '').trim(), pos: p.pos || '',
-    id: m === 'assign' ? (s.courier.id || '') : '' };   // พงส.ส่งเอง: ไม่มีช่องเลขบัตรในฟอร์ม → เว้นจุดไว้เขียนเอง
+    id: m ? (c.id || '') : '' };
 }
 function buildV13(s) {
   const N = v => (s.thaiDigits ? thai(v) : String(v ?? ''));
