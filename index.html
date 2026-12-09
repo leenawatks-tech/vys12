@@ -146,6 +146,8 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
 .formno.hl{white-space:nowrap}
 /* วยส.๑๑: ตารางมีกรอบครบทุกด้าน (ผู้ใช้กำหนด) — เส้นบน/ซ้าย/ขวาวาดทับขอบตาราง ไม่กินความกว้างช่อง (ตรงกับ Word) */
 .v11t{position:relative}
+.doc .v11title{position:relative;text-align:center;white-space:nowrap}
+.doc .v11title .fn{position:absolute;right:0;top:0}
 .v11t::before{content:'';position:absolute;inset:0;border:.5pt solid #000;border-bottom:0;pointer-events:none}
 .lbox{position:absolute;outline:.75pt dashed #888;outline-offset:0}
 .formno.hl .fn{position:absolute;right:0;top:0}
@@ -702,7 +704,6 @@ function updateV11Info(geo) {
   el.textContent = geo.overflow
     ? `ข้อมูลยาวเกินกระดาษ ${geo.label} แผ่นเดียว แม้ใช้ตัวอักษร ๑๔ pt แล้ว — เลือกขนาดกระดาษที่ใหญ่ขึ้น หรือย่อข้อความให้สั้นลง`
     : `ตัวอักษรในฉลาก ${thai(pt)} pt (ระบบปรับให้พอดีแผ่นเดียว ไม่ต่ำกว่า ๑๔ pt)` +
-      (geo.titleBar && !geo.bar ? ' · ย้ายชื่อฉลากขึ้นไปบรรทัดเดียวกับ "แบบ วยส. ๑๑" เพื่อให้อยู่แผ่นเดียว' : '') +
       ((geo.sheet ? geo.sheet.W > geo.sheet.H : geo.W > geo.H) ? ' · ตอนพิมพ์ให้ตั้งกระดาษเป็นแนวนอน' : '');
   const sh = $('#v11sheet');
   if (sh) sh.textContent = !state.v11.onA4 ? 'พิมพ์ลงกระดาษขนาดที่เลือกโดยตรง'
@@ -1072,26 +1073,23 @@ function buildV11(s) {
   return blocks;
 }
 function buildV11Fit(s) {
-  const P = V11_SIZES[(s.v11 || {}).size] || V11_SIZES.A4;
+  // ผู้ใช้กำหนด: ไม่มีระยะขอบเลย — เนื้อความ (ชื่อฉลาก + ตาราง) เต็มขนาดฉลากที่เลือก
+  const P = Object.assign({}, V11_SIZES[(s.v11 || {}).size] || V11_SIZES.A4, { L: 0, R: 0, T: 0, B: 0, hd: 0 });
   // ผู้ต้องหาหลายคน: เว้นที่ลงลายมือชื่อ ๖.x ให้สูงขึ้นก่อน ถ้าไม่พอแผ่นเดียวค่อยตัดที่เว้นออก แล้วจึงลดขนาดตัวอักษร
   const sigs = s.suspects.filter(p => String(p.name || '').trim()).length > 1 ? [true, false] : [false];
-  // ผู้ใช้กำหนด: ฉลากต้องอยู่หน้าเดียว — ถ้าลดถึง ๑๔ pt แล้วยังล้น ย้ายชื่อฉลากขึ้นไปบรรทัดเดียวกับ "แบบ วยส. ๑๑"
-  // (ประหยัดราว ๑ บรรทัด) แล้วเริ่มไล่ขนาดตัวอักษรใหม่; ขนาดที่ตั้ง bar ไว้ใช้แบบนี้ตั้งแต่แรก
-  const bars = P.bar ? [true] : [false, true];
+  // ผู้ใช้กำหนด: ฉลากต้องอยู่หน้าเดียว — ลดขนาดตัวอักษรทีละ 1 pt ไม่ต่ำกว่า ๑๔ pt
   let blocks;
-  for (const bar of bars) {
-    for (let f = P.font; f >= V11_MIN_PT; f -= 1) {
-      for (const sig of sigs) {
-        blocks = layoutV11(s, P, f, sig, bar);
-        if (!blocks.geo.overflow) return blocks;
-      }
+  for (let f = P.font; f >= V11_MIN_PT; f -= 1) {
+    for (const sig of sigs) {
+      blocks = layoutV11(s, P, f, sig);
+      if (!blocks.geo.overflow) return blocks;
     }
   }
   return blocks;
 }
 
 // สร้างฉลากที่ขนาดตัวอักษร f แล้ววัดความสูงจริงในหน้าเว็บ (ซ่อนไว้) เพื่อตั้งความสูงแถวให้พอดีแผ่นเดียว
-function layoutV11(s, P, f, sig, bar) {
+function layoutV11(s, P, f, sig) {
   const N = v => (s.thaiDigits ? thai(v) : String(v ?? ''));
   const SZ = Math.round(f * 2), em = f * 20;                       // ขนาดเป็นครึ่งพอยต์ / ๑ em เป็น twip
   const r = (t, o) => R(t, Object.assign({ sz: SZ }, o));
@@ -1183,10 +1181,10 @@ function layoutV11(s, P, f, sig, bar) {
     12: (t, rt) => cell('๑๒.', 'ลายมือชื่อพนักงานสอบสวน', '', t, rt)
   };
   const rows = V11_LAYOUT[P.layout].map(ids => ({ h: 0, cells: ids.map((id, i) => ITEMS[id](ids.length > 1, i > 0)) }));
-  const title = { type: 'p', runs: [B(V11_TITLE, { u: true, sz: SZ })], jc: 'center', sz: SZ,
-    after: Math.round(P.gap * em * 1.331) };
+  // ผู้ใช้กำหนด: "ฉลากปิดภาชนะยาเสพติดของกลาง" (กึ่งกลาง) กับ "แบบ วยส. ๑๑" (ชิดขวา) อยู่บรรทัดเดียวกันเป็นเนื้อความ ไม่ใช่หัวกระดาษ
+  const title = { type: 'v11title', title: V11_TITLE, no: 'แบบ วยส. ๑๑', W, sz: SZ, after: Math.round(0.15 * em) };
   const table = { type: 'v11table', rows, W, pad };
-  const blocks = bar ? [table] : [title, table];   // bar: ชื่อฉลากไปอยู่ในหัวกระดาษ (วัดความสูงจากย่อหน้าชื่อเหมือนเดิม)
+  const blocks = [title, table];
 
   // วัดความสูงจริง แล้วกระจายที่ว่างให้แถวสูงเท่ากัน (ไม่เกินความสูงแถวของต้นแบบ)
   let m = document.getElementById('v11measure');
@@ -1218,8 +1216,7 @@ function layoutV11(s, P, f, sig, bar) {
   const vpad = Math.round((P.vp != null ? P.vp : P.style === 'tpl' ? 0.08 : 0.04) * em);   // ช่องว่างบน-ล่างขั้นต่ำในแถว
   const nat = [...tbEl.children].map(el => Math.ceil(el.offsetHeight * 15) + 2 * vpad);
   m.innerHTML = '';
-  // bar: หัวกระดาษเริ่มที่ hd สูง ๑ บรรทัด + ช่องว่างใต้ชื่อเท่าเดิม (+20 tw กัน Word ดันเนื้อความลง) แล้วตารางเริ่มทันที
-  const topTw = bar ? twCm(P.hd) + titleTw + 20 : twCm(P.T) + titleTw;
+  const topTw = twCm(P.T) + titleTw;
   const avail = twMm(P.H) - topTw - twCm(P.B) - 80 - 10;   // เผื่อ ~0.1 ซม. + ย่อหน้าปิดท้ายใน Word + เส้นบนของตาราง (0.5 pt)
   const total = T => nat.reduce((a, h) => a + Math.max(h, T), 0);
   let T = twCm(P.rowMax);
@@ -1230,7 +1227,7 @@ function layoutV11(s, P, f, sig, bar) {
   }
   rows.forEach((row, i) => { row.h = Math.max(nat[i], T); });
   blocks.geo = Object.assign({}, P, { font: f, sz: SZ, overflow: tooWide || nat.reduce((a, b) => a + b, 0) > avail,
-    titleBar: !!bar, T: bar ? +((twCm(P.hd) + titleTw + 20) / 567).toFixed(4) : P.T });
+    titleBar: false, noHead: true });
   return blocks;
 }
 
@@ -1476,6 +1473,13 @@ function blockEl(bl) {
     bl.items.forEach(it => d.append(paraEl(it)));
     return d;
   }
+  if (bl.type === 'v11title') {                 // วยส.๑๑: ชื่อฉลากกึ่งกลาง + แบบ วยส. ๑๑ ชิดขวา (Word = แท็บกึ่งกลาง/แท็บขวา)
+    const d = document.createElement('div');
+    d.className = 'p v11title keep'; d.style.fontSize = (bl.sz / 2) + 'pt';
+    if (bl.after) d.style.marginBottom = (bl.after / 20) + 'pt';
+    d.innerHTML = `<span class="b u">${esc(bl.title)}</span><span class="fn">${esc(bl.no)}</span>`;
+    return d;
+  }
   if (bl.type === 'v11table') {
     const t = document.createElement('div');
     t.className = 'v11t keep';
@@ -1594,7 +1598,7 @@ function render() {
       Object.assign(box.style, { left: sh.ox + 'mm', top: sh.oy + 'mm', width: g.W + 'mm', height: g.H + 'mm' });
       pg.append(box);
     }
-    if (g) {
+    if (g && !g.noHead) {                       // วยส.๑๓ มีหัวกระดาษ (วยส.๑๑ ชื่อฉลากอยู่ในเนื้อความแล้ว)
       const h = document.createElement('div'); h.className = 'formno'; h.textContent = view.head;
       Object.assign(h.style, { top: g.hd + 'cm', right: g.R + 'cm', fontSize: g.font + 'pt' });
       if (g.titleBar) {                         // ชื่อฉลากกึ่งกลาง + แบบ วยส. ๑๑ ชิดขวา ในบรรทัดเดียวกัน
@@ -1606,9 +1610,9 @@ function render() {
         h.innerHTML = `<span>${esc(g.headL)}</span><span class="fn">${esc(view.head)}</span>`;
       }
       box.append(h);
-      Object.assign(body.style, { left: g.L + 'cm', right: g.R + 'cm', top: g.T + 'cm',
-        height: (labelHmm / 10 - g.T - g.B).toFixed(3) + 'cm' });
     }
+    if (g) Object.assign(body.style, { left: g.L + 'cm', right: g.R + 'cm', top: g.T + 'cm',
+      height: (labelHmm / 10 - g.T - g.B).toFixed(3) + 'cm' });
     box.append(body); wrap.append(pg); host.append(wrap);
     return body;
   };
@@ -1713,6 +1717,14 @@ function documentXml(blocks, g) {
     if (bl.type === 'masthead') return mastheadXml();
     if (bl.type === 'group') return bl.items.map((it, i) => paraXml(it, i < bl.items.length - 1)).join('');
     if (bl.type === 'v11table') return v11TableXml(bl);
+    if (bl.type === 'v11title') {               // ชื่อฉลาก (แท็บกึ่งกลาง) + แบบ วยส. ๑๑ (แท็บขวา) + เส้นตัดเมื่อพิมพ์บน A4
+      const rp = (b) => `<w:rPr>${FONT}${b ? '<w:b/><w:bCs/><w:u w:val="single"/>' : ''}<w:sz w:val="${bl.sz}"/><w:szCs w:val="${bl.sz}"/><w:cs/></w:rPr>`;
+      return `<w:p><w:pPr><w:keepNext/><w:tabs><w:tab w:val="center" w:pos="${Math.round(bl.W / 2)}"/><w:tab w:val="right" w:pos="${bl.W}"/></w:tabs>` +
+        `<w:spacing w:before="0" w:after="${bl.after || 0}" w:line="240" w:lineRule="auto"/><w:jc w:val="left"/>${rp(false)}</w:pPr>` +
+        (g && g.sheet ? v11SheetAnchors(g) : '') +
+        `<w:r>${rp(false)}<w:tab/></w:r><w:r>${rp(true)}<w:t xml:space="preserve">${xesc(bl.title)}</w:t></w:r>` +
+        `<w:r>${rp(false)}<w:tab/></w:r><w:r>${rp(false)}<w:t xml:space="preserve">${xesc(bl.no)}</w:t></w:r></w:p>`;
+    }
     return paraXml(bl);
   }).join('');
   // วยส.๑๑ บน A4 (g.sheet): หน้าเป็น A4 ขอบกระดาษ = ระยะวางฉลาก + ขอบของฉลาก · กรอบ/เส้นตัดเป็นรูปสี่เหลี่ยมในหัวกระดาษ
@@ -1721,12 +1733,12 @@ function documentXml(blocks, g) {
   const ox = sh ? twMm(sh.ox) : 0, oy = sh ? twMm(sh.oy) : 0;
   const exR = sh ? PW - ox - twMm(g.W) : 0, exB = sh ? PH - oy - twMm(g.H) : 0;
   const sect = g
-    ? `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:pgSz w:w="${PW}" w:h="${PH}"${PW > PH ? ' w:orient="landscape"' : ''}/>` +
+    ? `<w:sectPr>${g.noHead ? '' : '<w:headerReference w:type="default" r:id="rIdH1"/>'}<w:pgSz w:w="${PW}" w:h="${PH}"${PW > PH ? ' w:orient="landscape"' : ''}/>` +
       `<w:pgMar w:top="${oy + twCm(g.T)}" w:right="${exR + twCm(g.R)}" w:bottom="${exB + twCm(g.B)}" w:left="${ox + twCm(g.L)}" w:header="${oy + twCm(g.hd)}" w:footer="0" w:gutter="0"/>` +
       `</w:sectPr>`
     : `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:headerReference w:type="first" r:id="rIdH2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="851" w:right="1134" w:bottom="709" w:left="1701" w:header="${V12_HDR}" w:footer="425" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/><w:titlePg/></w:sectPr>`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document ${W_NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}${sect}</w:body></w:document>`;
+<w:document ${W_NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:body>${body}${sect}</w:body></w:document>`;
 }
 // รูปสี่เหลี่ยมยึดกับหน้ากระดาษ (ไว้ในหัวกระดาษ อยู่หลังข้อความ) — หน่วย EMU (1 มม. = 36000, 1 pt = 12700)
 function rectAnchor(id, x, y, cx, cy, color, dash) {
@@ -1746,7 +1758,7 @@ const HDR_NS = `${W_NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/20
 
 function docxFiles(blocks, v11) {              // v11 = blocks.geo ของ วยส.๑๑ (ไม่มี = วยส.๑๒)
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-  const anc = v11 && v11.sheet ? v11SheetAnchors(v11) : '';
+  const anc = '';                               // เส้นตัดของ วยส.๑๑ บน A4 อยู่ในย่อหน้าชื่อฉลากแล้ว (วยส.๑๑ ไม่มีหัวกระดาษ)
   const hsz = v11 ? (v11.hsz || v11.sz) : 32;
   const v11W = v11 ? twMm(v11.W) - twCm(v11.L) - twCm(v11.R) : 0;   // ความกว้างเนื้อความ (เท่ากับตาราง)
   const hdrRun = t => `<w:r><w:rPr>${FONT}<w:sz w:val="${hsz}"/><w:szCs w:val="${hsz}"/><w:cs/></w:rPr>${t}</w:r>`;
