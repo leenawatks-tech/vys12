@@ -399,7 +399,7 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
       <div class="hint" id="v11info"></div>
     </div>
     <div class="field">
-      <label class="check"><input type="checkbox" data-k="v11.onA4"> พิมพ์ลงกระดาษ A4 (ฉลากขนาดที่เลือกอยู่กลางแผ่น มีเส้นประไว้ตัด)</label>
+      <label class="check"><input type="checkbox" data-k="v11.onA4"> พิมพ์ลงกระดาษ A4 (ฉลากขนาดที่เลือกอยู่มุมซ้ายบน มีเส้นประไว้ตัด)</label>
       <div class="hint" id="v11sheet"></div>
     </div>
     <div class="field">
@@ -532,7 +532,7 @@ function defaultState() {
     facts: '', foundAt: '', drugs: [''], purpose: '',
     courier: { mode: '', rank: '', name: '', pos: '', id: '' },   // mode: 'self' = พงส.ส่งเอง (ไม่มีข้อ ๑๑) / 'assign' = มอบหมายผู้นำส่ง
     signer: { rank: '', name: '', pos: '' }, contactPhone: '',
-    v11: { size: 'A4', onA4: true },   // onA4 = พิมพ์ฉลากขนาดที่เลือกลงกลางกระดาษ A4 (ผู้ใช้ขอ)                       // วยส.๑๑: ขนาดกระดาษ (ข้อ ๙/๑๐ ดึงจากรายการยาเสพติดของ วยส.๑๒ เสมอ)
+    v11: { size: 'A4', onA4: true },   // onA4 = พิมพ์ฉลากขนาดที่เลือกลงมุมซ้ายบนกระดาษ A4 (ผู้ใช้ขอ)                       // วยส.๑๑: ขนาดกระดาษ (ข้อ ๙/๑๐ ดึงจากรายการยาเสพติดของ วยส.๑๒ เสมอ)
     v11Date: { d: '', m: '', y: '' },            // วยส.๑๑ ข้อ ๑ วันที่ (ผู้ใช้เลือกเอง)
     view: 'v12',                                // เอกสารที่แสดง/พิมพ์/ดาวน์โหลด
     thaiDigits: true
@@ -707,7 +707,7 @@ function updateV11Info(geo) {
       ((geo.sheet ? geo.sheet.W > geo.sheet.H : geo.W > geo.H) ? ' · ตอนพิมพ์ให้ตั้งกระดาษเป็นแนวนอน' : '');
   const sh = $('#v11sheet');
   if (sh) sh.textContent = !state.v11.onA4 ? 'พิมพ์ลงกระดาษขนาดที่เลือกโดยตรง'
-    : geo.sheet ? `พิมพ์บน A4 ${geo.sheet.W > geo.sheet.H ? 'แนวนอน' : 'แนวตั้ง'} แล้วตัดตามเส้นประ`
+    : geo.sheet ? `พิมพ์บน A4 ${geo.sheet.W > geo.sheet.H ? 'แนวนอน' : 'แนวตั้ง'} ฉลากอยู่มุมซ้ายบน ที่ว่างที่เหลือพิมพ์ข้อความเพิ่มได้ แล้วตัดตามเส้นประ`
     : (geo.W === 210 && geo.H === 297) ? 'ขนาดที่เลือกเป็น A4 อยู่แล้ว'
     : 'ขนาดที่เลือกใหญ่กว่า A4 จึงพิมพ์ลงกระดาษขนาดนั้นตามเดิม';
 }
@@ -1065,7 +1065,7 @@ const twMm = mm => Math.round(mm * 1440 / 25.4);
 function v11Sheet(P, on) {
   if (!on || (P.W === 210 && P.H === 297)) return null;
   const S = P.W <= 210 && P.H <= 297 ? { W: 210, H: 297 } : P.W <= 297 && P.H <= 210 ? { W: 297, H: 210 } : null;
-  return S && Object.assign(S, { ox: +((S.W - P.W) / 2).toFixed(2), oy: +((S.H - P.H) / 2).toFixed(2) });
+  return S && Object.assign(S, { ox: 0, oy: 0 });   // ผู้ใช้กำหนด: วางจากมุมซ้ายบน ไม่จัดกึ่งกลาง
 }
 function buildV11(s) {
   const blocks = buildV11Fit(s);
@@ -1731,9 +1731,10 @@ function documentXml(blocks, g) {
   const sh = g && g.sheet;
   const PW = g ? twMm(sh ? sh.W : g.W) : 0, PH = g ? twMm(sh ? sh.H : g.H) : 0;
   const ox = sh ? twMm(sh.ox) : 0, oy = sh ? twMm(sh.oy) : 0;
-  const exR = sh ? PW - ox - twMm(g.W) : 0, exB = sh ? PH - oy - twMm(g.H) : 0;
+  // ผู้ใช้กำหนด: ที่ว่างบน A4 นอกฉลากเป็นพื้นที่พิมพ์ได้ (ไม่ใช่ระยะขอบ) → ขอบขวา/ล่าง = 0
+  const exR = 0, exB = 0;
   const sect = g
-    ? `<w:sectPr>${g.noHead ? '' : '<w:headerReference w:type="default" r:id="rIdH1"/>'}<w:pgSz w:w="${PW}" w:h="${PH}"${PW > PH ? ' w:orient="landscape"' : ''}/>` +
+    ? `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/>${g.noHead ? '<w:footerReference w:type="default" r:id="rIdF1"/>' : ''}<w:pgSz w:w="${PW}" w:h="${PH}"${PW > PH ? ' w:orient="landscape"' : ''}/>` +
       `<w:pgMar w:top="${oy + twCm(g.T)}" w:right="${exR + twCm(g.R)}" w:bottom="${exB + twCm(g.B)}" w:left="${ox + twCm(g.L)}" w:header="${g.noHead ? 0 : oy + twCm(g.hd)}" w:footer="0" w:gutter="0"/>` +   // วยส.๑๑: ผู้ใช้ให้ระยะหัว/ท้ายกระดาษ = 0
       `</w:sectPr>`
     : `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:headerReference w:type="first" r:id="rIdH2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="851" w:right="1134" w:bottom="709" w:left="1701" w:header="${V12_HDR}" w:footer="425" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/><w:titlePg/></w:sectPr>`;
@@ -1756,6 +1757,7 @@ function v11SheetAnchors(g) {
 }
 const HDR_NS = `${W_NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"`;
 
+const TINY_P = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p>';
 function docxFiles(blocks, v11) {              // v11 = blocks.geo ของ วยส.๑๑ (ไม่มี = วยส.๑๒)
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const anc = '';                               // เส้นตัดของ วยส.๑๑ บน A4 อยู่ในย่อหน้าชื่อฉลากแล้ว (วยส.๑๑ ไม่มีหัวกระดาษ)
@@ -1763,9 +1765,9 @@ function docxFiles(blocks, v11) {              // v11 = blocks.geo ของ ว
   const v11W = v11 ? twMm(v11.W) - twCm(v11.L) - twCm(v11.R) : 0;   // ความกว้างเนื้อความ (เท่ากับตาราง)
   const hdrRun = t => `<w:r><w:rPr>${FONT}<w:sz w:val="${hsz}"/><w:szCs w:val="${hsz}"/><w:cs/></w:rPr>${t}</w:r>`;
   return {
-    '[Content_Types].xml': X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/header2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>',
+    '[Content_Types].xml': X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/header2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>',
     '_rels/.rels': X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
-    'word/_rels/document.xml.rels': X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdSt" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSe" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rIdImg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/garuda.png"/><Relationship Id="rIdH1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdH2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header2.xml"/></Relationships>',
+    'word/_rels/document.xml.rels': X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdSt" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSe" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rIdImg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/garuda.png"/><Relationship Id="rIdH1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdH2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header2.xml"/><Relationship Id="rIdF1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>',
     'word/document.xml': documentXml(blocks, v11),
     'word/styles.xml': X + `<w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr>${FONT}<w:sz w:val="32"/><w:szCs w:val="32"/><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="th-TH"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:widowControl w:val="0"/><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/><w:unhideWhenUsed/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`,
     'word/settings.xml': X + `<w:settings ${W_NS}><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat><w:themeFontLang w:val="en-US" w:bidi="th-TH"/></w:settings>`,
@@ -1777,11 +1779,14 @@ function docxFiles(blocks, v11) {              // v11 = blocks.geo ของ ว
         `<w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${anc}${hdrRun('<w:tab/>')}` +
         `<w:r><w:rPr>${FONT}<w:b/><w:bCs/><w:u w:val="single"/><w:sz w:val="${hsz}"/><w:szCs w:val="${hsz}"/><w:cs/></w:rPr><w:t xml:space="preserve">${V11_TITLE}</w:t></w:r>` +
         `${hdrRun('<w:tab/>')}${hdrRun('<w:t xml:space="preserve">แบบ วยส. ๑๑</w:t>')}</w:p></w:hdr>`
+      : v11 && v11.noHead       // วยส.๑๑: ผู้ใช้ไม่ต้องการหัวกระดาษ — ย่อหน้าว่างสูง 1 pt (Word กันที่ให้หัวกระดาษเสมอแม้ไม่มี)
+      ? X + `<w:hdr ${W_NS}>${TINY_P}</w:hdr>`
       : v11
       ? X + `<w:hdr ${HDR_NS}><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="right"/></w:pPr>${anc}${hdrRun('<w:t xml:space="preserve">แบบ วยส. ๑๑</w:t>')}</w:p></w:hdr>`
       : X + `<w:hdr ${W_NS}><w:p><w:pPr><w:spacing w:before="${567 - V12_HDR}" w:after="120" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>${hdrRun('<w:t xml:space="preserve">- </w:t>')}${hdrRun('<w:fldChar w:fldCharType="begin"/>')}${hdrRun('<w:instrText xml:space="preserve"> PAGE </w:instrText>')}${hdrRun('<w:fldChar w:fldCharType="separate"/>')}${hdrRun('<w:t>๒</w:t>')}${hdrRun('<w:fldChar w:fldCharType="end"/>')}${hdrRun('<w:t xml:space="preserve"> -</w:t>')}</w:p></w:hdr>`,
     // หัวกระดาษหน้าแรกของ วยส.๑๒: แบบ วยส. ๑๒ ชิดขวา (วยส.๑๑ ไม่ได้ใช้ไฟล์นี้)
-    'word/header2.xml': X + `<w:hdr ${W_NS}><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="right"/></w:pPr>${hdrRun('<w:t xml:space="preserve">แบบ วยส. ๑๒</w:t>')}</w:p></w:hdr>`,
+    'word/footer1.xml': X + `<w:ftr ${W_NS}>${TINY_P}</w:ftr>`,   // ท้ายกระดาษว่างสูง 1 pt (วยส.๑๑)
+    'word/header2.xml': X +`<w:hdr ${W_NS}><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="right"/></w:pPr>${hdrRun('<w:t xml:space="preserve">แบบ วยส. ๑๒</w:t>')}</w:p></w:hdr>`,
     'word/media/garuda.png': Uint8Array.from(atob(GARUDA_B64), c => c.charCodeAt(0))
   };
 }
