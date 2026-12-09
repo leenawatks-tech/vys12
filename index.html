@@ -560,6 +560,30 @@ function loadState() {
 }
 let state = loadState();
 function saveState() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { } }
+
+/* ---------- ส่งสถิติไป CL My Stat (ไม่ส่งชื่อ/เลขบัตรผู้ต้องหาใด ๆ) ---------- */
+const CLMS_API = 'https://script.google.com/macros/s/AKfycbyT7zEeyLDYT1_jtYMoCJvyCVM9-bMiZsc7Oab-P7UCNPysbh6TR2JvCurhpiKHsbI_/exec';   // ลิงก์ /exec ของ "CL My Stat API" (ว่าง = ไม่ส่ง)
+function clmsSend(payload) {
+  if (!CLMS_API) return;
+  try { fetch(CLMS_API, { method: 'POST', mode: 'no-cors', keepalive: true, body: JSON.stringify(payload) }).catch(() => { }); } catch (e) { }
+}
+function clmsSid() {
+  try { let s = localStorage.getItem('clms_sid'); if (!s) { s = Math.random().toString(36).slice(2, 12); localStorage.setItem('clms_sid', s); } return s; } catch (e) { return 'na'; }
+}
+function clmsHit() {
+  const ua = navigator.userAgent;
+  const dev = /iPad|Tablet/i.test(ua) ? 'แท็บเล็ต' : /Mobi|Android|iPhone/i.test(ua) ? 'มือถือ' : 'คอมพิวเตอร์';
+  let ref = ''; try { ref = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) { }
+  clmsSend({ action: 'hit', site: 'vys12', page: location.pathname, ref: ref || '(พิมพ์ URL เอง)', dev, sid: clmsSid() });
+}
+// act = 'print' | 'word' · ส่งเฉพาะ สภ. เลขคดี วันที่เกิดเหตุ จำนวนของกลาง ที่เกิดเหตุ
+function clmsCase(act) {
+  const d = state.incDate, y = parseInt(d.y, 10), m = parseInt(d.m, 10), dd = parseInt(d.d, 10);
+  const date = y && m && dd ? `${y > 2400 ? y - 543 : y}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}` : '';
+  const no = String(state.caseNo || '').trim();
+  clmsSend({ action: 'vys', st: state.station, no: no ? `${no}/${state.caseYear}` : '', date,
+    ev: state.drugs.filter(x => String(x).trim()).length, place: state.place, doc: state.view, act });
+}
 const getPath = p => p.split('.').reduce((o, k) => (o == null ? o : o[k]), state);
 function setPath(p, v) { const ks = p.split('.'); const last = ks.pop(); ks.reduce((o, k) => o[k], state)[last] = v; }
 
@@ -811,8 +835,8 @@ function bindUI() {
   };
   // ตรวจเลือกประเภทเลขเอกสารผู้ต้องหาเฉพาะ วยส.๑๒ (วยส.๑๑ ไม่ใช้เลขเอกสาร)
   const ok = () => state.view !== 'v12' || validate();
-  $('#btnPrint').onclick = () => { if (!ok()) return; showPreviewForOutput(); render(); window.print(); };
-  $('#btnDocx').onclick = () => { if (!ok()) return; downloadDocx(); };
+  $('#btnPrint').onclick = () => { if (!ok()) return; clmsCase('print'); showPreviewForOutput(); render(); window.print(); };
+  $('#btnDocx').onclick = () => { if (!ok()) return; clmsCase('word'); downloadDocx(); };
   $$('.docsw button').forEach(b => b.onclick = () => setView(b.dataset.view));
   $('#showV11').onclick = () => { setView('v11'); if (getComputedStyle($('.mtabs')).display !== 'none') setTab('preview'); };
   $('#showV13').onclick = () => { setView('v13'); if (getComputedStyle($('.mtabs')).display !== 'none') setTab('preview'); };
@@ -1861,6 +1885,7 @@ function downloadDocx() {
 fillStatic();
 syncForm();
 bindUI();
+clmsHit();
 // ความสูงแถบบนเปลี่ยนตามความกว้างจอ (ชื่อยาวขึ้นบรรทัดใหม่) — ให้พื้นที่ฟอร์ม/ตัวอย่างและแท็บบนมือถือวางต่อพอดี
 (() => {
   const tb = $('.topbar');
