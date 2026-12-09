@@ -144,6 +144,7 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
 .formno.bar .bt{font-weight:700;text-decoration:underline;text-underline-offset:.12em}
 .formno.bar .fn{position:absolute;right:0;top:0}
 .formno.hl{white-space:nowrap}
+.pframe{position:absolute;border:.75pt solid #000;pointer-events:none}
 .formno.hl .fn{position:absolute;right:0;top:0}
 .v11r{display:flex;border-bottom:.5pt solid #000}
 .v11c{flex:1 1 0;min-width:0;display:flex;align-items:center}
@@ -1046,8 +1047,21 @@ const V11_LAYOUT = {      // เลขข้อในแต่ละแถว (�
 const twCm = cm => Math.round(cm * 567);
 const twMm = mm => Math.round(mm * 1440 / 25.4);
 
+// ผู้ใช้กำหนด: วยส.๑๑ มีกรอบรอบทั้งแผ่น (ล้อมหัวกระดาษ ชื่อฉลาก และตาราง)
+// กรอบห่างข้อความ FRAME_GAP แต่ห่างขอบกระดาษอย่างน้อย FRAME_MIN (เครื่องพิมพ์พิมพ์ชิดขอบไม่ได้) และไม่เกิน 31 pt (ขีดจำกัดของ Word)
+// ขนาดที่ขอบแคบกว่า FRAME_MIN + FRAME_GAP จะถูกขยายขอบ (หัวกระดาษเลื่อนลง เนื้อความเลื่อนตาม)
+const FRAME_GAP = 0.15, FRAME_MIN = 0.3, FRAME_MAX = 31 / 28.3465;
+function v11Framed(P) {
+  const need = FRAME_MIN + FRAME_GAP, up = v => +Math.max(v, need).toFixed(3);
+  const dHd = Math.max(0, need - P.hd);
+  const Q = Object.assign({}, P, { hd: up(P.hd), T: +(P.T + dHd).toFixed(3), B: up(P.B), L: up(P.L), R: up(P.R) });
+  const at = edge => Math.round(Math.min(FRAME_MAX, Math.max(FRAME_MIN, edge - FRAME_GAP)) * 28.3465);   // pt จากขอบกระดาษ
+  Q.frame = { t: at(Q.hd), b: at(Q.B), l: at(Q.L), r: at(Q.R) };
+  return Q;
+}
+
 function buildV11(s) {
-  const P = V11_SIZES[(s.v11 || {}).size] || V11_SIZES.A4;
+  const P = v11Framed(V11_SIZES[(s.v11 || {}).size] || V11_SIZES.A4);
   // ผู้ต้องหาหลายคน: เว้นที่ลงลายมือชื่อ ๖.x ให้สูงขึ้นก่อน ถ้าไม่พอแผ่นเดียวค่อยตัดที่เว้นออก แล้วจึงลดขนาดตัวอักษร
   const sigs = s.suspects.filter(p => String(p.name || '').trim()).length > 1 ? [true, false] : [false];
   // ผู้ใช้กำหนด: ฉลากต้องอยู่หน้าเดียว — ถ้าลดถึง ๑๔ pt แล้วยังล้น ย้ายชื่อฉลากขึ้นไปบรรทัดเดียวกับ "แบบ วยส. ๑๑"
@@ -1573,6 +1587,11 @@ function render() {
         h.innerHTML = `<span>${esc(g.headL)}</span><span class="fn">${esc(view.head)}</span>`;
       }
       pg.append(h);
+      if (g.frame) {                            // วยส.๑๑: กรอบรอบทั้งแผ่น (ตรงกับ pgBorders ใน Word)
+        const fr = document.createElement('div'); fr.className = 'pframe';
+        Object.assign(fr.style, { top: g.frame.t + 'pt', bottom: g.frame.b + 'pt', left: g.frame.l + 'pt', right: g.frame.r + 'pt' });
+        pg.append(fr);
+      }
       Object.assign(body.style, { left: g.L + 'cm', right: g.R + 'cm', top: g.T + 'cm',
         height: (pageHmm / 10 - g.T - g.B).toFixed(3) + 'cm' });
     }
@@ -1683,7 +1702,9 @@ function documentXml(blocks, g) {
   }).join('');
   const sect = g
     ? `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:pgSz w:w="${twMm(g.W)}" w:h="${twMm(g.H)}"${g.W > g.H ? ' w:orient="landscape"' : ''}/>` +
-      `<w:pgMar w:top="${twCm(g.T)}" w:right="${twCm(g.R)}" w:bottom="${twCm(g.B)}" w:left="${twCm(g.L)}" w:header="${twCm(g.hd)}" w:footer="0" w:gutter="0"/></w:sectPr>`
+      `<w:pgMar w:top="${twCm(g.T)}" w:right="${twCm(g.R)}" w:bottom="${twCm(g.B)}" w:left="${twCm(g.L)}" w:header="${twCm(g.hd)}" w:footer="0" w:gutter="0"/>` +
+      (g.frame ? `<w:pgBorders w:offsetFrom="page">${[['top', g.frame.t], ['left', g.frame.l], ['bottom', g.frame.b], ['right', g.frame.r]]
+        .map(([k, v]) => `<w:${k} w:val="single" w:sz="6" w:space="${v}" w:color="000000"/>`).join('')}</w:pgBorders>` : '') + `</w:sectPr>`
     : `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:headerReference w:type="first" r:id="rIdH2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="851" w:right="1134" w:bottom="709" w:left="1701" w:header="${V12_HDR}" w:footer="425" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/><w:titlePg/></w:sectPr>`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document ${W_NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}${sect}</w:body></w:document>`;
