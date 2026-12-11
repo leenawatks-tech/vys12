@@ -330,9 +330,17 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
   </section>
 
   <section class="card">
-    <h2><span class="no">๔</span>ผู้กล่าวหา</h2>
+    <h2><span class="no">๔</span>ผู้กล่าวหา/ผู้จับหรือผู้ยึด</h2>
+    <!-- ผู้ใช้กำหนด: เลือกคำที่จะแสดงในข้อ ๔ ของ วยส.๑๒ ("๔. ชื่อ" + คำที่เลือก) -->
+    <div class="field">
+      <span class="lbl">ข้อ ๔ ในเอกสาร วยส.๑๒ ใช้คำว่า</span>
+      <div class="seg" role="radiogroup" aria-label="คำที่ใช้ในข้อ ๔">
+        <label><input type="radio" name="accLabel" value="ผู้กล่าวหา" data-k="accLabel">ผู้กล่าวหา</label>
+        <label><input type="radio" name="accLabel" value="ผู้จับหรือผู้ยึด" data-k="accLabel">ผู้จับหรือผู้ยึด</label>
+      </div>
+    </div>
     <div id="accusers"></div>
-    <div class="adder"><button class="btn line small" type="button" id="addAccuser">+ เพิ่มผู้กล่าวหา</button></div>
+    <div class="adder"><button class="btn line small" type="button" id="addAccuser">+ เพิ่มรายชื่อ</button></div>
   </section>
 
   <section class="card">
@@ -554,7 +562,7 @@ function defaultState() {
     suspects: [newSuspect()],
     incDate: { d: '', m: '', y: '' },
     incTime: { h: '', m: '' },                   // เวลาเกิดเหตุ (ชั่วโมง/นาที แบบ ๒ หลัก) ต่อท้ายวันที่ในข้อ ๒
-    place: '', accusers: [newAccuser()], charges: [''],   // ข้อ ๕ มีได้หลายข้อกล่าวหา
+    place: '', accLabel: 'ผู้กล่าวหา', accusers: [newAccuser()], charges: [''],   // accLabel = คำในข้อ ๔ (ผู้กล่าวหา / ผู้จับหรือผู้ยึด)   // ข้อ ๕ มีได้หลายข้อกล่าวหา
     inv: { rank: '', name: '', pos: '' },
     facts: '', foundAt: '', drugs: [''], purpose: '',
     courier: { mode: '', rank: '', name: '', pos: '', id: '' },   // mode: 'self' = พงส.ส่งเอง (ไม่มีข้อ ๑๑) / 'assign' = มอบหมายผู้นำส่ง
@@ -716,7 +724,7 @@ function renderAccusers() {
   const many = state.accusers.length > 1;
   $('#accusers').innerHTML = state.accusers.map((p, i) => `
     <div class="subcard">
-      <div class="sub-head"><span>ผู้กล่าวหาคนที่ ${i + 1}</span>${many ? `<button class="icon-btn" type="button" data-del="accusers" data-i="${i}">ลบ</button>` : ''}</div>
+      <div class="sub-head"><span>${esc(state.accLabel || 'ผู้กล่าวหา')}คนที่ ${i + 1}</span>${many ? `<button class="icon-btn" type="button" data-del="accusers" data-i="${i}">ลบ</button>` : ''}</div>
       <div class="field">
         <span class="lbl">คำนำหน้า/ยศ และ ชื่อ-สกุล</span>
         <div class="row">
@@ -816,6 +824,7 @@ function onField(e) {
     if (/^(docDate|incDate|v11Date)\.(m|y)$/.test(k)) refreshDays(k.split('.')[0]);
     if (k.startsWith('inv.')) updateEcho();
     if (k === 'courier.mode') updateCourier(true);
+    if (k === 'accLabel') renderAccusers();     // หัวรายชื่อ "…คนที่ ๑" เปลี่ยนตามคำที่เลือก
   } else if (el.dataset.list) {
     const list = el.dataset.list, i = +el.dataset.i, f = el.dataset.f;
     if (list === 'drugs' || list === 'charges') state[list][i] = el.value;
@@ -997,8 +1006,8 @@ function buildDoc(s) {
   P([...r2, TAB, B('๓. สถานที่เกิดเหตุ'), R(' ' + N(pl[0]))], Object.assign({}, ITEM, { tabAt: tab3 }));
   for (const l of pl.slice(1)) P([R(N(l))], { indL: ITEM.indL });
 
-  // ๔. ผู้กล่าวหา
-  const r4 = [B('๔. ชื่อผู้กล่าวหา'), R(' ')];
+  // ๔. ผู้กล่าวหา หรือ ผู้จับหรือผู้ยึด (ผู้ใช้เลือกคำในฟอร์ม)
+  const r4 = [B('๔. ชื่อ' + (s.accLabel === 'ผู้จับหรือผู้ยึด' ? 'ผู้จับหรือผู้ยึด' : 'ผู้กล่าวหา')), R(' ')];
   s.accusers.forEach((a, i) => {
     if (i > 0) r4.push(R(' และ '));
     const pre = a.prefix === '__custom' ? a.custom : a.prefix;
