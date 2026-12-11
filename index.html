@@ -189,6 +189,10 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
   min-height:44px;font-size:17px;font-weight:700;cursor:pointer}
 .docsw button:hover{color:var(--ink)}
 .docsw button.on{background:#8AA8D4;color:var(--ink);box-shadow:0 1px 3px rgba(15,20,25,.15)}   /* แท็บที่เลือก = ฟ้าหม่น (ตามแคนวาส) */
+.psize{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;color:var(--ink);margin-right:auto;white-space:nowrap;max-width:100%}
+.psize select{min-width:0;flex:1 1 auto}
+.psize[hidden]{display:none}
+.psize select{min-height:44px;max-width:300px;padding:0 10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-size:17px}
 
 @media (max-width:980px){
   html,body{height:auto}
@@ -475,6 +479,8 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
       <button type="button" data-view="v11">วยส.๑๑ ฉลากปิดภาชนะ</button>
       <button type="button" data-view="v13">วยส.๑๓ แบบตรวจรับ</button>
     </div>
+    <!-- ผู้ใช้ขอ (2026-12-12): เลือกขนาดกระดาษ วยส.๑๑ ได้จากแถบแท็บ (ใช้ค่าเดียวกับช่องในการ์ด วยส.๑๑) -->
+    <label class="psize" id="psize" hidden>ขนาดกระดาษ<select id="p-v11size" data-k="v11.size" aria-label="ขนาดกระดาษ วยส.๑๑"></select></label>
     <span id="pageCount"></span>
   </div>
   <div id="pages"></div>
@@ -645,7 +651,7 @@ function fillStatic() {
   const pad2 = n => String(n).padStart(2, '0');
   $('#f-incH').innerHTML = opt('', 'ชั่วโมง') + Array.from({ length: 24 }, (_, i) => opt(pad2(i))).join('');
   $('#f-incM').innerHTML = opt('', 'นาที') + Array.from({ length: 60 }, (_, i) => opt(pad2(i))).join('');
-  $('#f-v11size').innerHTML = Object.entries(V11_GROUPS).map(([g, name]) => `<optgroup label="${esc(name)}">` +
+  $('#f-v11size').innerHTML = $('#p-v11size').innerHTML = Object.entries(V11_GROUPS).map(([g, name]) => `<optgroup label="${esc(name)}">` +
     Object.entries(V11_SIZES).filter(([, z]) => z.grp === g).map(([k, z]) => opt(k, z.label)).join('') + '</optgroup>').join('');
   for (const box of $$('[data-date]')) {
     const k = box.dataset.date;
@@ -781,6 +787,7 @@ function updateV11Info(geo) {
 function setView(v) {
   state.view = v === 'v11' || v === 'v13' ? v : 'v12';
   $$('.docsw button').forEach(b => b.classList.toggle('on', b.dataset.view === state.view));
+  $('#psize').hidden = state.view !== 'v11';
   saveState();
   render();
 }
@@ -795,6 +802,7 @@ function syncForm() {
   refreshDays('docDate'); refreshDays('incDate'); refreshDays('v11Date');
   renderSuspects(); renderAccusers(); renderCharges(); renderDrugs(); updateEcho(); updateCourier();
   $$('.docsw button').forEach(b => b.classList.toggle('on', b.dataset.view === state.view));
+  $('#psize').hidden = state.view !== 'v11';
 }
 const invFull = () => joinName(state.inv.rank, state.inv.name);
 function updateEcho() { $('#invEcho').textContent = invFull() || '–'; }
@@ -824,6 +832,7 @@ function onField(e) {
     const k = el.dataset.k;
     const v = el.type === 'checkbox' ? el.checked : el.value;
     setPath(k, v);
+    if (k === 'v11.size') $$('[data-k="v11.size"]').forEach(s => { if (s !== el) s.value = v; });   // ช่องในการ์ด ↔ ช่องบนแถบแท็บ
     if (k === 'station') {
       const st = STATIONS.find(s => s[0] === v);
       state.phone = st ? fmtPhone(st[1]) : '';
@@ -851,6 +860,7 @@ function onField(e) {
 function bindUI() {
   const form = $('#form');
   form.addEventListener('input', onField);   // select / radio / checkbox ก็ส่ง input event
+  $('#p-v11size').addEventListener('input', onField);
   form.addEventListener('click', e => {
     const b = e.target.closest('[data-del]');
     if (!b) return;
