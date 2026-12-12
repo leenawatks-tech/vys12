@@ -572,7 +572,8 @@ const susName = p => {
   const n = String(p.name || '').replace(/\s+/g, ' ').trim();
   return p.st === 'flee' ? (n ? n + ' (หลบหนี)' : '(หลบหนี)') : n;
 };
-const needsId = p => p.st !== 'unknown' && !p.idType;
+// ผู้ใช้กำหนด (2026-12-12): หลบหนี และ ไม่ทราบผู้กระทำผิด ไม่บังคับเลือกประเภทเลขเอกสาร — บังคับเฉพาะ "ทราบตัวผู้ต้องหา"
+const needsId = p => !p.st && !p.idType;
 const newAccuser = () => ({ prefix: '', custom: '', name: '', pos: '' });
 function defaultState() {
   return {
@@ -722,7 +723,7 @@ function renderSuspects() {
         <div class="field"><label>สัญชาติ</label><input type="text" data-list="suspects" data-i="${i}" data-f="nat" value="${esc(p.nat)}"></div>
       </div>
       <div class="field">
-        <span class="lbl">ประเภทเลขเอกสาร <span class="req">*</span></span>
+        <span class="lbl">ประเภทเลขเอกสาร ${p.st === 'flee' ? '(ไม่บังคับ)' : '<span class="req">*</span>'}</span>
         <div class="seg" id="idt-${i}">
           <label><input type="radio" name="idt${i}" value="cid" data-list="suspects" data-i="${i}" data-f="idType"${p.idType === 'cid' ? ' checked' : ''}>เลขประจำตัวประชาชน</label>
           <label><input type="radio" name="idt${i}" value="passport" data-list="suspects" data-i="${i}" data-f="idType"${p.idType === 'passport' ? ' checked' : ''}>หนังสือเดินทางเลขที่</label>
@@ -1027,8 +1028,10 @@ function buildDoc(s) {
     if (i === 0) r1.push(B('ชื่อผู้ต้องหา'), R(' ')); else r1.push(R(' และ '));
     if (p.st === 'unknown') { r1.push(R(SUS_UNKNOWN)); return; }   // ไม่ทราบผู้กระทำผิด: ไม่มีอายุ/สัญชาติ/เลขเอกสาร
     const idNo = p.idType === 'passport' ? p.idNo : N(p.idNo);
-    r1.push(R(susName(p), { nb: true }), R(' '), B('อายุ'), R(' ' + thai(p.age) + ' ปี '), B('สัญชาติ'), R(' ' + p.nat + ' '),
-      B(p.idType ? ID_LABEL[p.idType] : 'เลขประจำตัวประชาชน/หนังสือเดินทางเลขที่'), R(' ' + idNo));
+    r1.push(R(susName(p), { nb: true }), R(' '), B('อายุ'), R(' ' + thai(p.age) + ' ปี '), B('สัญชาติ'), R(' ' + p.nat));
+    // หลบหนีและไม่ได้เลือกประเภท/ไม่ได้ใส่เลข → ไม่พิมพ์ส่วนเลขเอกสาร
+    if (!(p.st === 'flee' && !p.idType && !String(p.idNo || '').trim()))
+      r1.push(R(' '), B(p.idType ? ID_LABEL[p.idType] : 'เลขประจำตัวประชาชน/หนังสือเดินทางเลขที่'), R(' ' + idNo));
   });
   P(r1, ITEM);
 
