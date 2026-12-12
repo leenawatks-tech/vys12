@@ -570,7 +570,7 @@ const SUS_UNKNOWN = 'ไม่ทราบผู้กระทำผิด';
 const susName = p => {
   if (p.st === 'unknown') return SUS_UNKNOWN;
   const n = String(p.name || '').replace(/\s+/g, ' ').trim();
-  return p.st === 'flee' ? (n ? n + ' (หลบหนี)' : '(หลบหนี)') : n;
+  return p.st === 'flee' ? (n ? n + ' (หลบหนี)' : 'ผู้ต้องหาหลบหนี') : n;
 };
 // ผู้ใช้กำหนด (2026-12-12): ไม่บังคับเลือกประเภทเลขเอกสารของผู้ต้องหาทุกกรณี
 const needsId = () => false;
@@ -716,7 +716,7 @@ function renderSuspects() {
         </div>
       </div>
       ${p.st === 'unknown' ? `<div class="hint">ไม่ต้องกรอกชื่อและเลขเอกสาร · ในเอกสารจะแสดงว่า “${SUS_UNKNOWN}”</div>` : `
-      ${p.st === 'flee' ? '<div class="hint">ในเอกสารจะแสดงต่อท้ายชื่อว่า “(หลบหนี)”</div>' : ''}
+      ${p.st === 'flee' ? '<div class="hint">ในเอกสารจะแสดงต่อท้ายชื่อว่า “(หลบหนี)” · ถ้าไม่ใส่ชื่อ จะแสดงว่า “ผู้ต้องหาหลบหนี”</div>' : ''}
       <div class="field"><label>ชื่อ-สกุล</label><input type="text" data-list="suspects" data-i="${i}" data-f="name" value="${esc(p.name)}"></div>
       <div class="grid2">
         <div class="field"><label>อายุ (ปี)</label><input type="text" data-list="suspects" data-i="${i}" data-f="age" data-num inputmode="numeric" maxlength="3" value="${esc(p.age)}"></div>
