@@ -69,8 +69,6 @@ button,input,select,textarea{font:inherit;color:inherit}
 .formhead .fh{flex:1;min-width:0}
 .formhead h2{margin:0;font-size:27px;line-height:1.2}
 .formhead p{margin:2px 0 0;font-size:17px;color:var(--soft-ink)}
-.formhead .saved{flex:none;display:flex;align-items:center;gap:8px;font-size:17px;color:var(--soft-ink)}
-.formhead .saved::before{content:'';width:10px;height:10px;border-radius:999px;background:#00BA7C}
 #pages{display:flex;flex-direction:column;align-items:center;gap:22px;padding:22px 16px 60px;--s:1;--pw:21cm;--ph:29.7cm}
 .mtabs{display:none}
 
@@ -266,7 +264,6 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
       <h2>กรอกข้อมูลเพื่อร่างเอกสาร</h2>
       <p>กรอกข้อมูลด้านซ้าย เอกสารด้านขวาจะเปลี่ยนตามทันที · สร้างฉลาก วยส.๑๑ จากข้อมูลชุดเดียวกันได้</p>
     </div>
-    <span class="saved">บันทึกในเครื่องอัตโนมัติ</span>
   </div>
 
   <section class="card">
@@ -566,7 +563,16 @@ function joinName(prefix, name) {
 /* =====================================================================
    สถานะข้อมูล (บันทึกอัตโนมัติในเบราว์เซอร์เครื่องนี้)
    ===================================================================== */
-const newSuspect = () => ({ name: '', age: '', nat: 'ไทย', idType: '', idNo: '' });
+// st (ผู้ใช้กำหนด 2026-12-12, เลือกทีละคน): '' = ทราบตัวผู้ต้องหา · 'flee' = ผู้ต้องหาหลบหนี (ต่อท้ายชื่อด้วย "(หลบหนี)")
+//    · 'unknown' = ไม่ทราบผู้กระทำผิด (ไม่ต้องใส่ชื่อ/เลขเอกสาร เอกสารแสดง "ไม่ทราบผู้กระทำผิด")
+const newSuspect = () => ({ st: '', name: '', age: '', nat: 'ไทย', idType: '', idNo: '' });
+const SUS_UNKNOWN = 'ไม่ทราบผู้กระทำผิด';
+const susName = p => {
+  if (p.st === 'unknown') return SUS_UNKNOWN;
+  const n = String(p.name || '').replace(/\s+/g, ' ').trim();
+  return p.st === 'flee' ? (n ? n + ' (หลบหนี)' : '(หลบหนี)') : n;
+};
+const needsId = p => p.st !== 'unknown' && !p.idType;
 const newAccuser = () => ({ prefix: '', custom: '', name: '', pos: '' });
 function defaultState() {
   return {
@@ -700,6 +706,16 @@ function renderSuspects() {
   $('#suspects').innerHTML = state.suspects.map((p, i) => `
     <div class="subcard" data-i="${i}">
       <div class="sub-head"><span>ผู้ต้องหาคนที่ ${i + 1}</span>${many ? `<button class="icon-btn" type="button" data-del="suspects" data-i="${i}">ลบ</button>` : ''}</div>
+      <div class="field">
+        <span class="lbl">สถานะผู้ต้องหา</span>
+        <div class="seg">
+          <label><input type="radio" name="sst${i}" value="" data-list="suspects" data-i="${i}" data-f="st"${!p.st ? ' checked' : ''}>ทราบตัวผู้ต้องหา</label>
+          <label><input type="radio" name="sst${i}" value="flee" data-list="suspects" data-i="${i}" data-f="st"${p.st === 'flee' ? ' checked' : ''}>ผู้ต้องหาหลบหนี</label>
+          <label><input type="radio" name="sst${i}" value="unknown" data-list="suspects" data-i="${i}" data-f="st"${p.st === 'unknown' ? ' checked' : ''}>ไม่ทราบผู้กระทำผิด</label>
+        </div>
+      </div>
+      ${p.st === 'unknown' ? `<div class="hint">ไม่ต้องกรอกชื่อและเลขเอกสาร · ในเอกสารจะแสดงว่า “${SUS_UNKNOWN}”</div>` : `
+      ${p.st === 'flee' ? '<div class="hint">ในเอกสารจะแสดงต่อท้ายชื่อว่า “(หลบหนี)”</div>' : ''}
       <div class="field"><label>ชื่อ-สกุล</label><input type="text" data-list="suspects" data-i="${i}" data-f="name" value="${esc(p.name)}"></div>
       <div class="grid2">
         <div class="field"><label>อายุ (ปี)</label><input type="text" data-list="suspects" data-i="${i}" data-f="age" data-num inputmode="numeric" maxlength="3" value="${esc(p.age)}"></div>
@@ -717,7 +733,7 @@ function renderSuspects() {
         <input type="text" data-list="suspects" data-i="${i}" data-f="idNo" value="${esc(p.idNo)}"
           ${p.idType ? '' : 'disabled placeholder="เลือกประเภทเลขเอกสารก่อน"'} ${p.idType === 'cid' ? 'inputmode="numeric"' : ''}>
         <div class="warn" data-idwarn="${i}"></div>
-      </div>
+      </div>`}
     </div>`).join('');
   state.suspects.forEach((_, i) => updateIdWarn(i));
   updateSuspectGate();
@@ -729,7 +745,7 @@ function updateIdWarn(i) {
   el.textContent = (p.idType === 'cid' && p.idNo && n !== 13) ? `เลขประจำตัวประชาชนควรมี ๑๓ หลัก (ตอนนี้ ${thai(n)} หลัก)` : '';
 }
 function updateSuspectGate() {
-  const missing = state.suspects.findIndex(p => !p.idType);
+  const missing = state.suspects.findIndex(needsId);
   $('#addSuspect').disabled = missing >= 0;
   $('#suspectHint').textContent = missing >= 0 ? `เลือกประเภทเลขเอกสารของผู้ต้องหาคนที่ ${missing + 1} ก่อน จึงจะเพิ่มคนต่อไปหรือสร้างเอกสารได้` : '';
 }
@@ -846,6 +862,7 @@ function onField(e) {
     const list = el.dataset.list, i = +el.dataset.i, f = el.dataset.f;
     if (list === 'drugs' || list === 'charges') state[list][i] = el.value;
     else state[list][i][f] = el.value;
+    if (list === 'suspects' && f === 'st') renderSuspects();
     if (list === 'suspects' && f === 'idType') {
       renderSuspects();
       const inp = $(`[data-list="suspects"][data-i="${i}"][data-f="idNo"]`); if (inp) inp.focus();
@@ -869,7 +886,7 @@ function bindUI() {
     saveState(); scheduleRender();
   });
   $('#addSuspect').onclick = () => {
-    if (state.suspects.some(p => !p.idType)) return;
+    if (state.suspects.some(needsId)) return;
     state.suspects.push(newSuspect()); renderSuspects(); saveState(); scheduleRender();
     $(`[data-list="suspects"][data-i="${state.suspects.length - 1}"][data-f="name"]`).focus();
   };
@@ -924,7 +941,7 @@ function toast(msg, bad) {
 
 function validate() {
   $$('.seg.err, .opts.err').forEach(s => s.classList.remove('err'));
-  const bad = state.suspects.map((p, i) => p.idType ? -1 : i).filter(i => i >= 0);
+  const bad = state.suspects.map((p, i) => needsId(p) ? i : -1).filter(i => i >= 0);
   if (bad.length) {
     bad.forEach(i => $(`#idt-${i}`)?.classList.add('err'));
     setTab('form');
@@ -1008,8 +1025,9 @@ function buildDoc(s) {
     B('เลขที่ยึดทรัพย์ที่'), R(' ' + N(seize) + ' ')];
   s.suspects.forEach((p, i) => {
     if (i === 0) r1.push(B('ชื่อผู้ต้องหา'), R(' ')); else r1.push(R(' และ '));
+    if (p.st === 'unknown') { r1.push(R(SUS_UNKNOWN)); return; }   // ไม่ทราบผู้กระทำผิด: ไม่มีอายุ/สัญชาติ/เลขเอกสาร
     const idNo = p.idType === 'passport' ? p.idNo : N(p.idNo);
-    r1.push(R(p.name, { nb: true }), R(' '), B('อายุ'), R(' ' + thai(p.age) + ' ปี '), B('สัญชาติ'), R(' ' + p.nat + ' '),
+    r1.push(R(susName(p), { nb: true }), R(' '), B('อายุ'), R(' ' + thai(p.age) + ' ปี '), B('สัญชาติ'), R(' ' + p.nat + ' '),
       B(p.idType ? ID_LABEL[p.idType] : 'เลขประจำตัวประชาชน/หนังสือเดินทางเลขที่'), R(' ' + idNo));
   });
   P(r1, ITEM);
@@ -1162,7 +1180,7 @@ function buildV11Fit(s) {
   const side = S0.W * S0.H >= 210 * 148 ? 0.5 : 0.3;
   const P = Object.assign({}, S0, { L: side, R: side, T: 0, B: 0, hd: 0 });
   // ผู้ต้องหาหลายคน: เว้นที่ลงลายมือชื่อ ๖.x ให้สูงขึ้นก่อน ถ้าไม่พอแผ่นเดียวค่อยตัดที่เว้นออก แล้วจึงลดขนาดตัวอักษร
-  const sigs = s.suspects.filter(p => String(p.name || '').trim()).length > 1 ? [true, false] : [false];
+  const sigs = s.suspects.filter(p => susName(p)).length > 1 ? [true, false] : [false];
   // ผู้ใช้กำหนด: ฉลากต้องอยู่หน้าเดียว — ลดขนาดตัวอักษรทีละ 1 pt ไม่ต่ำกว่า ๑๔ pt
   let blocks;
   for (let f = P.font; f >= V11_MIN_PT; f -= 1) {
@@ -1220,7 +1238,7 @@ function layoutV11(s, P, f, sig) {
     : subList(no, label, values.map(val => [r(noDots(val))])));
   // ข้อ ๕ / ๖ (ผู้ใช้กำหนด): ผู้ต้องหาตั้งแต่ ๒ คน → ๕.๑ ๕.๒ … (ไม่ใช้คำว่า "และ") และข้อ ๖ มีข้อย่อยจำนวนเท่ากัน
   // ชื่อ-นามสกุลแต่ละคนอยู่บรรทัดเดียวกันเสมอ (nb: ถ้าที่เหลือในบรรทัดไม่พอ ขึ้นบรรทัดใหม่ทั้งชื่อ)
-  const names = s.suspects.map(p => noDots(String(p.name || '').replace(/\s+/g, ' '))).filter(Boolean);
+  const names = s.suspects.map(p => noDots(susName(p))).filter(Boolean);
   const nameRun = t => r(t, { nb: true });
   // ข้อ ๑ วันที่ … เดือน … พ.ศ. … — ส่วนที่เลือกแล้วพิมพ์เป็นข้อความต่อกัน ส่วนที่ไม่เลือกเว้นที่ว่าง (ไม่มีจุด)
   // กว้างตามต้นแบบไว้เขียนด้วยมือ ย่อได้ถ้าช่องแคบ
@@ -1397,7 +1415,7 @@ function buildV13(s) {
 
   const ref = (s.refA || s.refB) ? `${s.refA}/${s.refB}` : '';
   const cr = v13Courier(s);
-  const sus = s.suspects.map(p => (p.name || '').trim()).filter(Boolean).join(' และ ');
+  const sus = s.suspects.map(susName).filter(Boolean).join(' และ ');
 
   line([bu('แบบตรวจรับของกลางยาเสพติดและการตรวจพิสูจน์เบื้องต้น')], { jc: 'center' });
   line([b('วันที่ตรวจรับ'), { slotTo: 3215, dot: true }]);
