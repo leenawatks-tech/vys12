@@ -140,10 +140,11 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
 .pwrap{width:calc(var(--pw) * var(--s));height:calc(var(--ph) * var(--s));flex:none}
 .page{width:var(--pw);height:var(--ph);background:#fff;color:#000;position:relative;overflow:hidden;
   transform:scale(var(--s));transform-origin:0 0;box-shadow:0 2px 14px rgba(0,0,0,.35)}
-.pbody{position:absolute;left:3cm;right:2cm;top:1.5cm;height:26.95cm}   /* ขอบล่าง 1.25 ซม. */
-.page.next .pbody{top:1.96cm;height:26.49cm}
+/* วยส.๑๒ ผู้ใช้กำหนด (2026-12-15): ซ้าย 2.5 / ขวา 1.5 / บน 1.5 / ล่าง 1.0 ซม. (ต้องตรงกับ w:pgMar ใน Word) */
+.pbody{position:absolute;left:2.5cm;right:1.5cm;top:1.5cm;height:27.2cm}   /* ขอบล่าง 1.0 ซม. */
+.page.next .pbody{top:1.96cm;height:26.74cm}
 /* ระยะบรรทัด 1.331 = ที่ Word ใช้กับ TH Sarabun New (winAscent+winDescent+lineGap ของฟอนต์) */
-.pno{position:absolute;left:3cm;right:2cm;top:1cm;text-align:center;font-family:'TH Sarabun New';font-size:16pt;line-height:1.331}
+.pno{position:absolute;left:2.5cm;right:1.5cm;top:1cm;text-align:center;font-family:'TH Sarabun New';font-size:16pt;line-height:1.331}
 .doc{font-family:'TH Sarabun New';font-size:16pt;line-height:1.331;font-kerning:normal}
 .doc .p{margin:0;white-space:pre-wrap;overflow-wrap:break-word;text-justify:inter-character}
 .doc .p.empty::after{content:'\200b'}
@@ -1101,14 +1102,15 @@ function buildDoc(s) {
   const g = [];
   const G = (runs, o) => g.push(Object.assign({ type: 'p', runs: cleanRuns(runs) }, o));
   G([], {});                                     // เว้น ๑ บรรทัดก่อนลงชื่อ
-  G([R(s.signer.rank || 'ลงชื่อ')], { indL: 4820, jc: 'left' });   // ยศสัญญาบัตรที่เลือก แทนคำว่า "ลงชื่อ"
+  // ขอบซ้ายลดจาก 3 → 2.5 ซม. (284 twip): บวกเพิ่มให้ส่วนลงชื่อ/มุมซ้ายล่างอยู่ตำแหน่งเดิมบนกระดาษ
+  G([R(s.signer.rank || 'ลงชื่อ')], { indL: 4820 + 284, jc: 'left' });   // ยศสัญญาบัตรที่เลือก แทนคำว่า "ลงชื่อ"
   G([s.signer.name ? R('(' + s.signer.name + ')', { nb: true }) : R('(' + ' '.repeat(44) + ')')], { indL: 4253, jc: 'center' });
   G([R('ตำแหน่ง ' + N(s.signer.pos))], { indL: 4253, jc: 'center' });
-  G([R('พนักงานสอบสวน ', { sz: 28 }), R(invFull(), { sz: 28, nb: true })], { indL: -794, jc: 'left', before: 240, sz: 28 });
-  G([R('โทร. ' + N(s.contactPhone), { sz: 28 })], { indL: -794, jc: 'left', sz: 28 });
+  G([R('พนักงานสอบสวน ', { sz: 28 }), R(invFull(), { sz: 28, nb: true })], { indL: -794 + 284, jc: 'left', before: 240, sz: 28 });
+  G([R('โทร. ' + N(s.contactPhone), { sz: 28 })], { indL: -794 + 284, jc: 'left', sz: 28 });
   out.push({ type: 'group', items: g });
   // ผู้ใช้กำหนด: ชื่อคน (ยศ ชื่อ นามสกุล) ห้ามแยกบรรทัด — หาจุดขึ้นบรรทัดใหม่ก่อนชื่อให้ Word ตรงกับบนจอ (กว้างเนื้อความ 16 ซม.)
-  measureNbWraps(out, 11906 - 1701 - 1134);
+  measureNbWraps(out, 11906 - 1417 - 850);   // A4 − ขอบซ้าย 2.5 − ขอบขวา 1.5 ซม.
   return out;
 }
 
@@ -1717,7 +1719,7 @@ function render() {
     if (view.pno && pageNo > 1) { const pn = document.createElement('div'); pn.className = 'pno'; pn.textContent = '- ' + thai(pageNo) + ' -'; pg.append(pn); }
     if (!g && view.head && pageNo === 1) {      // วยส.๑๒: แบบ วยส. ๑๒ มุมขวาบนหน้าแรก
       const h = document.createElement('div'); h.className = 'formno'; h.textContent = view.head;
-      Object.assign(h.style, { top: tw(V12_HDR), right: '2cm', fontSize: '16pt' });
+      Object.assign(h.style, { top: tw(V12_HDR), right: '1.5cm', fontSize: '16pt' });
       pg.append(h);
     }
     const body = document.createElement('div'); body.className = 'pbody doc';
@@ -1814,9 +1816,9 @@ function mastheadXml() {
   const none = s => `<w:${s} w:val="none" w:sz="0" w:space="0" w:color="auto"/>`;
   const pic = `<w:r><w:rPr><w:noProof/></w:rPr><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="540000" cy="540000"/><wp:docPr id="1" name="Garuda"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="garuda.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="540000" cy="540000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
   return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(none).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0"/></w:tblPr>` +
-    `<w:tblGrid><w:gridCol w:w="2970"/><w:gridCol w:w="6101"/></w:tblGrid><w:tr>` +
+    `<w:tblGrid><w:gridCol w:w="2970"/><w:gridCol w:w="6669"/></w:tblGrid><w:tr>` +
     `<w:tc><w:tcPr><w:tcW w:w="2970" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${pic}</w:p></w:tc>` +
-    `<w:tc><w:tcPr><w:tcW w:w="6101" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:keepNext/><w:spacing w:after="0" w:line="700" w:lineRule="exact"/><w:ind w:left="-2970" w:right="-112"/><w:jc w:val="center"/></w:pPr>${runXml(B('บันทึกข้อความ', { sz: 58 }))}</w:p></w:tc>` +
+    `<w:tc><w:tcPr><w:tcW w:w="6669" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:keepNext/><w:spacing w:after="0" w:line="700" w:lineRule="exact"/><w:ind w:left="-2970" w:right="-112"/><w:jc w:val="center"/></w:pPr>${runXml(B('บันทึกข้อความ', { sz: 58 }))}</w:p></w:tc>` +
     `</w:tr></w:tbl>`;
 }
 // ตาราง วยส.๑๑: ไม่มีเส้นบน/ข้าง มีเส้นใต้ทุกแถว เส้นแบ่งกลางเฉพาะแถวที่มี ๒ ช่อง
@@ -1868,7 +1870,7 @@ function documentXml(blocks, g) {
     ? `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/>${g.noHead ? '<w:footerReference w:type="default" r:id="rIdF1"/>' : ''}<w:pgSz w:w="${PW}" w:h="${PH}"${PW > PH ? ' w:orient="landscape"' : ''}/>` +
       `<w:pgMar w:top="${oy + twCm(g.T)}" w:right="${exR + twCm(g.R)}" w:bottom="${exB + twCm(g.B)}" w:left="${ox + twCm(g.L)}" w:header="${g.noHead ? 0 : oy + twCm(g.hd)}" w:footer="0" w:gutter="0"/>` +   // วยส.๑๑: ผู้ใช้ให้ระยะหัว/ท้ายกระดาษ = 0
       `</w:sectPr>`
-    : `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:headerReference w:type="first" r:id="rIdH2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="851" w:right="1134" w:bottom="709" w:left="1701" w:header="${V12_HDR}" w:footer="425" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/><w:titlePg/></w:sectPr>`;
+    : `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:headerReference w:type="first" r:id="rIdH2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="851" w:right="850" w:bottom="567" w:left="1417"w:header="${V12_HDR}" w:footer="425" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/><w:titlePg/></w:sectPr>`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document ${W_NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:body>${body}${sect}</w:body></w:document>`;
 }
