@@ -1870,7 +1870,7 @@ function documentXml(blocks, g) {
     ? `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/>${g.noHead ? '<w:footerReference w:type="default" r:id="rIdF1"/>' : ''}<w:pgSz w:w="${PW}" w:h="${PH}"${PW > PH ? ' w:orient="landscape"' : ''}/>` +
       `<w:pgMar w:top="${oy + twCm(g.T)}" w:right="${exR + twCm(g.R)}" w:bottom="${exB + twCm(g.B)}" w:left="${ox + twCm(g.L)}" w:header="${g.noHead ? 0 : oy + twCm(g.hd)}" w:footer="0" w:gutter="0"/>` +   // วยส.๑๑: ผู้ใช้ให้ระยะหัว/ท้ายกระดาษ = 0
       `</w:sectPr>`
-    : `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:headerReference w:type="first" r:id="rIdH2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="851" w:right="850" w:bottom="567" w:left="1417"w:header="${V12_HDR}" w:footer="425" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/><w:titlePg/></w:sectPr>`;
+    : `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:headerReference w:type="first" r:id="rIdH2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="851" w:right="850" w:bottom="567" w:left="1417" w:header="${V12_HDR}" w:footer="425" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/><w:titlePg/></w:sectPr>`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document ${W_NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:body>${body}${sect}</w:body></w:document>`;
 }
