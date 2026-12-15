@@ -969,7 +969,9 @@ function validate() {
 const R = (t, o) => Object.assign({ t: String(t ?? '') }, o);
 const B = (t, o) => R(t, Object.assign({ b: true }, o));
 const TAB = { tab: true };
-const ITEM = { indL: 426, hang: 360, before: 120 };   // ข้อ ๑–๑๑ (ตามต้นแบบ)
+// ผู้ใช้กำหนด (2026-12-15): ข้อ ๑–๑๑ ไม่มีที่ว่างก่อนย่อหน้า (เดิม before 120 = 6 pt)
+const ITEM_GAP = 0;
+const ITEM = { indL: 426, hang: 360, before: ITEM_GAP };   // ข้อ ๑–๑๑
 const SUB = { indL: 992, hang: 567, tabAt: 992 };      // ๙.๑ / ๑๐.๑
 const REF_HANG = 737;                                  // ย่อหน้าแขวนของ "อ้างถึง"
 
@@ -984,7 +986,14 @@ function cleanRuns(runs) {             // กันช่องว่างซ�
   return runs.filter(r => r.tab || r.lead || r.blank || r.t);
 }
 const LEAD = { lead: true };                           // เติมจุด .... ถึงสุดบรรทัด (Word = แท็บขวาแบบมีจุดนำ)
-const lines = s => String(s || '').replace(/\r/g, '').replace(/\t/g, ' ').split('\n');
+// ผู้ใช้กำหนด (2026-12-15): ข้อความที่กรอกในข้อ ๑–๑๑ ไม่มีที่ว่างก่อนย่อหน้าเสมอ
+// → ตัดช่องว่าง/แท็บหน้าบรรทัด และไม่เอาบรรทัดว่าง (กด Enter ซ้ำ) มาเป็นย่อหน้าเปล่า
+const lines = s => {
+  const ls = String(s || '').replace(/\r/g, '').replace(/\t/g, ' ').split('\n')
+    .map(l => l.replace(/^[\s  -​　﻿]+/, '').replace(/\s+$/, ''))
+    .filter(l => l !== '');
+  return ls.length ? ls : [''];
+};
 
 // ความกว้างข้อความเป็น twip (1 px = 15 twip) ใช้วางจุดแท็บให้ตรงกันทั้งบนจอและใน Word
 const TAB_W = 720;                                     // ๑ แท็บ = ๑.๒๗ ซม. (ค่ามาตรฐานของ Word)
@@ -1061,7 +1070,7 @@ function buildDoc(s) {
     P([B('๕. ข้อกล่าวหา')], Object.assign({ keepNext: true }, ITEM));
     charges.forEach((c, i) => {
       const ls = lines(c);
-      P([B('๕.' + thai(i + 1)), TAB, R(N(ls[0]))], Object.assign({ before: i === 0 ? 120 : 0 }, SUB));
+      P([B('๕.' + thai(i + 1)), TAB, R(N(ls[0]))], Object.assign({ before: i === 0 ? ITEM_GAP : 0 }, SUB));
       for (const l of ls.slice(1)) P([R(N(l))], { indL: SUB.indL });
     });
   }
@@ -1074,14 +1083,14 @@ function buildDoc(s) {
   P([B('๙. รายการยาเสพติดที่ให้ตรวจพิสูจน์')], Object.assign({ keepNext: true }, ITEM));
   s.drugs.forEach((d, i) => {
     const ls = lines(d);
-    P([B('๙.' + thai(i + 1)), TAB, R(drugText(s, ls[0]))], Object.assign({ before: i === 0 ? 120 : 0 }, SUB));
+    P([B('๙.' + thai(i + 1)), TAB, R(drugText(s, ls[0]))], Object.assign({ before: i === 0 ? ITEM_GAP : 0 }, SUB));
     for (const l of ls.slice(1)) P([R(drugText(s, l))], { indL: SUB.indL });
   });
 
   P([B('๑๐. จุดประสงค์ในการตรวจพิสูจน์')], Object.assign({ keepNext: true }, ITEM));
   // ผู้ใช้กำหนด: ข้อ ๑๑ แสดงทั้งกรณี พงส.ส่งเอง และ มอบหมาย (ยังไม่เลือก = แสดงเป็นช่องว่างเหมือนเดิม)
   const selfSend = false;
-  P([B('๑๐.๑'), TAB, R(s.purpose !== '' && PURPOSES[+s.purpose] ? PURPOSES[+s.purpose] : '')], Object.assign({ before: 120, keepNext: selfSend }, SUB));
+  P([B('๑๐.๑'), TAB, R(s.purpose !== '' && PURPOSES[+s.purpose] ? PURPOSES[+s.purpose] : '')], Object.assign({ before: ITEM_GAP, keepNext: selfSend }, SUB));
 
   if (!selfSend) P([B('๑๑. โดยมอบหมายให้'), R(' '), R(joinName(s.courier.rank, s.courier.name), { nb: true }), R(' '), B('ตำแหน่ง'), R(' ' + N(s.courier.pos) + ' '),
     B('เลขบัตรประจำตัวประชาชน'), R(' '), R(N(s.courier.id), { nb: true }), R(' '),   // nb = เลขบัตรห้ามตัดข้ามบรรทัด
