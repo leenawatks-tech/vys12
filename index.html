@@ -974,6 +974,10 @@ const TAB = { tab: true };
 const ITEM_GAP = 0;
 const ITEM = { indL: 426, hang: 360, before: ITEM_GAP };   // ข้อ ๑–๑๑
 const SUB = { indL: 992, hang: 567, tabAt: 992 };      // ๙.๑ / ๑๐.๑
+// มุมซ้ายล่างหน้าสุดท้าย (พนักงานสอบสวน / โทร.): ขอบล่างของข้อความห่างขอบกระดาษ 1.0 ซม. (= ขอบล่าง)
+// ท้ายกระดาษสูง ๒ บรรทัด 14 pt ทุกหน้า (หน้าอื่นเว้นว่าง) เพื่อให้ Word จัดหน้าตรงกับบนจอเสมอ
+const V12_FOOT = { dist: 567, indL: -794 + 284, sz: 28, lines: 2 };
+const V12_FOOT_CM = V12_FOOT.lines * (V12_FOOT.sz / 2) * 1.331 / 72 * 2.54;
 const REF_HANG = 737;                                  // ย่อหน้าแขวนของ "อ้างถึง"
 
 function cleanRuns(runs) {             // กันช่องว่างซ้อนกันตรงรอยต่อของข้อความ
@@ -1026,9 +1030,11 @@ function buildDoc(s) {
   const ref = (s.refA || s.refB) ? `${s.refA}/${s.refB}` : '';
   P([B('ที่', { sz: 40 }), R(' ' + N(ref)), TAB, B('วันที่', { sz: 40 }), R(' ' + N(thaiDate(s.docDate)))], { tabAt: 4536, jc: 'left' });
   P([B('เรื่อง', { sz: 40 }), R(' การตรวจพิสูจน์ยาเสพติด')], { jc: 'left' });
-  P([B('เรียน'), R(' นวท.(สบ ๔) พฐ.จว.เลย')], { before: 120, jc: 'left' });
+  // ผู้ใช้กำหนด (2026-12-15): ที่ว่างก่อน เรียน/อ้างถึง ลดจาก 6 pt (120) → 4 pt (80)
+  const HEAD_GAP = 80;
+  P([B('เรียน'), R(' นวท.(สบ ๔) พฐ.จว.เลย')], { before: HEAD_GAP, jc: 'left' });
   P([B('อ้างถึง'), R(' ระเบียบคณะกรรมการป้องกันและปราบปรามยาเสพติด ว่าด้วยการตรวจรับ การตรวจพิสูจน์ การเก็บรักษา การทำลาย การนำไปใช้ประโยชน์ และการรายงานยาเสพติด พ.ศ. ๒๕๖๕')],
-    { before: 120, indL: REF_HANG, hang: REF_HANG, sp: -6 });
+    { before: HEAD_GAP, indL: REF_HANG, hang: REF_HANG, sp: -6 });
 
   // ๑. เลขคดี + ผู้ต้องหา
   const seize = (s.seizeA || s.seizeB) ? `${s.seizeA}/${s.seizeB}` : '';
@@ -1106,9 +1112,14 @@ function buildDoc(s) {
   G([R(s.signer.rank || 'ลงชื่อ')], { indL: 4820 + 284, jc: 'left' });   // ยศสัญญาบัตรที่เลือก แทนคำว่า "ลงชื่อ"
   G([s.signer.name ? R('(' + s.signer.name + ')', { nb: true }) : R('(' + ' '.repeat(44) + ')')], { indL: 4253, jc: 'center' });
   G([R('ตำแหน่ง ' + N(s.signer.pos))], { indL: 4253, jc: 'center' });
-  G([R('พนักงานสอบสวน ', { sz: 28 }), R(invFull(), { sz: 28, nb: true })], { indL: -794 + 284, jc: 'left', before: 240, sz: 28 });
-  G([R('โทร. ' + N(s.contactPhone), { sz: 28 })], { indL: -794 + 284, jc: 'left', sz: 28 });
   out.push({ type: 'group', items: g });
+  // ผู้ใช้กำหนด (2026-12-17): พนักงานสอบสวน / โทร. อยู่มุมซ้ายล่างของหน้าสุดท้ายเสมอ
+  // บนจอ = วางชิดล่างของหน้าสุดท้าย · Word = ท้ายกระดาษที่แสดงข้อความเฉพาะหน้าสุดท้าย (IF PAGE = NUMPAGES)
+  const FP = runs => ({ type: 'p', runs: cleanRuns(runs), indL: V12_FOOT.indL, jc: 'left', sz: V12_FOOT.sz });
+  out.push({ type: 'lastfoot', items: [
+    FP([R('พนักงานสอบสวน ', { sz: V12_FOOT.sz }), R(invFull(), { sz: V12_FOOT.sz, nb: true })]),
+    FP([R('โทร. ' + N(s.contactPhone), { sz: V12_FOOT.sz })])
+  ] });
   // ผู้ใช้กำหนด: ชื่อคน (ยศ ชื่อ นามสกุล) ห้ามแยกบรรทัด — หาจุดขึ้นบรรทัดใหม่ก่อนชื่อให้ Word ตรงกับบนจอ (กว้างเนื้อความ 16 ซม.)
   measureNbWraps(out, 11906 - 1417 - 850);   // A4 − ขอบซ้าย 2.5 − ขอบขวา 1.5 ซม.
   return out;
@@ -1711,11 +1722,13 @@ function render() {
   setPrintPage(pageWmm, pageHmm);
   applyScale();
   host.innerHTML = '';
-  let pageNo = 0;
+  let pageNo = 0, lastPg = null;
+  const foot = blocks.find(b => b.type === 'lastfoot');   // วยส.๑๒: พนักงานสอบสวน/โทร. มุมซ้ายล่างหน้าสุดท้าย
   const newPage = () => {
     pageNo++;
     const wrap = document.createElement('div'); wrap.className = 'pwrap';
     const pg = document.createElement('div'); pg.className = 'page' + (view.cls ? ' ' + view.cls : '') + (pageNo > 1 ? ' next' : '');
+    lastPg = pg;
     if (view.pno && pageNo > 1) { const pn = document.createElement('div'); pn.className = 'pno'; pn.textContent = '- ' + thai(pageNo) + ' -'; pg.append(pn); }
     if (!g && view.head && pageNo === 1) {      // วยส.๑๒: แบบ วยส. ๑๒ มุมขวาบนหน้าแรก
       const h = document.createElement('div'); h.className = 'formno'; h.textContent = view.head;
@@ -1723,7 +1736,9 @@ function render() {
       pg.append(h);
     }
     const body = document.createElement('div'); body.className = 'pbody doc';
-    let box = pg;                               // ตำแหน่งทุกอย่างของฉลากวัดจากกรอบนี้
+    // ท้ายกระดาษ (๒ บรรทัด) กันที่ทุกหน้าเหมือนใน Word: เนื้อความจบเหนือท้ายกระดาษ
+    if (foot) body.style.height = ((pageNo > 1 ? 29.7 - 1.96 : 29.7 - 1.5) - V12_FOOT.dist / 567 - V12_FOOT_CM).toFixed(3) + 'cm';
+    let box = pg;                              // ตำแหน่งทุกอย่างของฉลากวัดจากกรอบนี้
     if (sh) {                                   // เส้นประรอบขนาดฉลาก = แนวตัด
       box = document.createElement('div'); box.className = 'lbox';
       Object.assign(box.style, { left: sh.ox + 'mm', top: sh.oy + 'mm', width: g.W + 'mm', height: g.H + 'mm' });
@@ -1749,6 +1764,7 @@ function render() {
   };
   let body = newPage();
   for (const bl of blocks) {
+    if (bl.type === 'lastfoot') continue;       // วางทีหลัง เมื่อรู้ว่าหน้าไหนเป็นหน้าสุดท้าย
     let el = blockEl(bl);
     body.append(el);
     let guard = 0;
@@ -1765,6 +1781,12 @@ function render() {
       body = newPage();
       body.append(...chain, el);
     }
+  }
+  if (foot && lastPg) {
+    const d = document.createElement('div'); d.className = 'lastfoot doc';
+    Object.assign(d.style, { position: 'absolute', left: '2.5cm', right: '1.5cm', bottom: (V12_FOOT.dist / 567) + 'cm' });
+    foot.items.forEach(it => d.append(paraEl(it)));
+    lastPg.append(d);
   }
   fillLeaders(host);
   $('#pageCount').textContent = `ทั้งหมด ${thai(pageNo)} หน้า` + (g ? ` · ${g.short}` : '');
@@ -1846,6 +1868,7 @@ function v11TableXml(bl) {
 function documentXml(blocks, g) {
   const body = blocks.map(bl => {
     if (bl.type === 'masthead') return mastheadXml();
+    if (bl.type === 'lastfoot') return '';      // อยู่ในท้ายกระดาษ (footer2/footer3)
     if (bl.type === 'group') return bl.items.map((it, i) => paraXml(it, i < bl.items.length - 1)).join('');
     if (bl.type === 'v11table') return v11TableXml(bl);
     if (bl.type === 'v11blank') return `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>` +
@@ -1870,7 +1893,7 @@ function documentXml(blocks, g) {
     ? `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/>${g.noHead ? '<w:footerReference w:type="default" r:id="rIdF1"/>' : ''}<w:pgSz w:w="${PW}" w:h="${PH}"${PW > PH ? ' w:orient="landscape"' : ''}/>` +
       `<w:pgMar w:top="${oy + twCm(g.T)}" w:right="${exR + twCm(g.R)}" w:bottom="${exB + twCm(g.B)}" w:left="${ox + twCm(g.L)}" w:header="${g.noHead ? 0 : oy + twCm(g.hd)}" w:footer="0" w:gutter="0"/>` +   // วยส.๑๑: ผู้ใช้ให้ระยะหัว/ท้ายกระดาษ = 0
       `</w:sectPr>`
-    : `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:headerReference w:type="first" r:id="rIdH2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="851" w:right="850" w:bottom="567" w:left="1417" w:header="${V12_HDR}" w:footer="425" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/><w:titlePg/></w:sectPr>`;
+    : `<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:headerReference w:type="first" r:id="rIdH2"/><w:footerReference w:type="default" r:id="rIdF2"/><w:footerReference w:type="first" r:id="rIdF3"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="851" w:right="850" w:bottom="567" w:left="1417" w:header="${V12_HDR}" w:footer="${V12_FOOT.dist}" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/><w:titlePg/></w:sectPr>`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document ${W_NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:body>${body}${sect}</w:body></w:document>`;
 }
@@ -1891,16 +1914,35 @@ function v11SheetAnchors(g) {
 const HDR_NS = `${W_NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"`;
 
 const TINY_P = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p>';
+// วยส.๑๒ ท้ายกระดาษ: แต่ละบรรทัด = { IF { PAGE } = { NUMPAGES } "ข้อความ" "" } → ขึ้นเฉพาะหน้าสุดท้าย
+// \* Arabic: กันเลขหน้าเป็นเลขไทยตามรูปแบบเลขหน้าของเอกสาร (ไม่งั้น ๑ ≠ 1 แล้วไม่ขึ้นเลย)
+// ย่อหน้ากำหนดขนาด 14 pt ไว้ หน้าอื่นจึงเป็นบรรทัดว่างสูงเท่ากัน (เนื้อความทุกหน้าจบที่ระดับเดียวกับบนจอ)
+function lastFootXml(foot) {
+  const paras = foot.items.map(p => {
+    const sz = p.sz || 28;
+    const rp = `<w:rPr>${FONT}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:cs/></w:rPr>`;
+    const r = inner => `<w:r>${rp}${inner}</w:r>`;
+    const code = c => r(`<w:instrText xml:space="preserve">${c}</w:instrText>`);
+    const fld = (c, cached) => r('<w:fldChar w:fldCharType="begin"/>') + code(` ${c} `) + r('<w:fldChar w:fldCharType="separate"/>') + r(`<w:t>${cached}</w:t>`) + r('<w:fldChar w:fldCharType="end"/>');
+    const txt = xesc(p.runs.map(x => x.t || '').join('').replace(/"/g, '”'));
+    return `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:ind w:left="${p.indL || 0}"/><w:jc w:val="left"/>` +
+      `<w:rPr>${FONT}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr></w:pPr>` +
+      r('<w:fldChar w:fldCharType="begin"/>') + code(' IF ') + fld('PAGE \\* Arabic', '1') + code(' = ') + fld('NUMPAGES \\* Arabic', '1') +
+      code(` "${txt}" "" `) + r('<w:fldChar w:fldCharType="separate"/>') + r(`<w:t xml:space="preserve">${txt}</w:t>`) + r('<w:fldChar w:fldCharType="end"/>') + '</w:p>';
+  }).join('');
+  return `<w:ftr ${W_NS}>${paras}</w:ftr>`;
+}
 function docxFiles(blocks, v11) {              // v11 = blocks.geo ของ วยส.๑๑ (ไม่มี = วยส.๑๒)
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const anc = '';                               // เส้นตัดของ วยส.๑๑ บน A4 อยู่ในย่อหน้าชื่อฉลากแล้ว (วยส.๑๑ ไม่มีหัวกระดาษ)
   const hsz = v11 ? (v11.hsz || v11.sz) : 32;
   const v11W = v11 ? twMm(v11.W) - twCm(v11.L) - twCm(v11.R) : 0;   // ความกว้างเนื้อความ (เท่ากับตาราง)
   const hdrRun = t => `<w:r><w:rPr>${FONT}<w:sz w:val="${hsz}"/><w:szCs w:val="${hsz}"/><w:cs/></w:rPr>${t}</w:r>`;
+  const foot = blocks.find(b => b.type === 'lastfoot');
   return {
-    '[Content_Types].xml': X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/header2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>',
+    '[Content_Types].xml': X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/header2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/footer2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/footer3.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>',
     '_rels/.rels': X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
-    'word/_rels/document.xml.rels': X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdSt" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSe" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rIdImg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/garuda.png"/><Relationship Id="rIdH1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdH2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header2.xml"/><Relationship Id="rIdF1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>',
+    'word/_rels/document.xml.rels': X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdSt" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSe" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rIdImg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/garuda.png"/><Relationship Id="rIdH1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdH2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header2.xml"/><Relationship Id="rIdF1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rIdF2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer2.xml"/><Relationship Id="rIdF3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer3.xml"/></Relationships>',
     'word/document.xml': documentXml(blocks, v11),
     'word/styles.xml': X + `<w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr>${FONT}<w:sz w:val="32"/><w:szCs w:val="32"/><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="th-TH"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:widowControl w:val="0"/><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/><w:unhideWhenUsed/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`,
     'word/settings.xml': X + `<w:settings ${W_NS}><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat><w:themeFontLang w:val="en-US" w:bidi="th-TH"/></w:settings>`,
@@ -1919,6 +1961,9 @@ function docxFiles(blocks, v11) {              // v11 = blocks.geo ของ ว
       : X + `<w:hdr ${W_NS}><w:p><w:pPr><w:spacing w:before="${567 - V12_HDR}" w:after="120" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>${hdrRun('<w:t xml:space="preserve">- </w:t>')}${hdrRun('<w:fldChar w:fldCharType="begin"/>')}${hdrRun('<w:instrText xml:space="preserve"> PAGE </w:instrText>')}${hdrRun('<w:fldChar w:fldCharType="separate"/>')}${hdrRun('<w:t>๒</w:t>')}${hdrRun('<w:fldChar w:fldCharType="end"/>')}${hdrRun('<w:t xml:space="preserve"> -</w:t>')}</w:p></w:hdr>`,
     // หัวกระดาษหน้าแรกของ วยส.๑๒: แบบ วยส. ๑๒ ชิดขวา (วยส.๑๑ ไม่ได้ใช้ไฟล์นี้)
     'word/footer1.xml': X + `<w:ftr ${W_NS}>${TINY_P}</w:ftr>`,   // ท้ายกระดาษว่างสูง 1 pt (วยส.๑๑)
+    // วยส.๑๒: ท้ายกระดาษหน้าแรก (first) และหน้าถัดไป (default) เหมือนกัน — พนักงานสอบสวน/โทร. เฉพาะหน้าสุดท้าย
+    'word/footer2.xml': X + (foot ? lastFootXml(foot) : `<w:ftr ${W_NS}>${TINY_P}</w:ftr>`),
+    'word/footer3.xml': X + (foot ? lastFootXml(foot) : `<w:ftr ${W_NS}>${TINY_P}</w:ftr>`),
     'word/header2.xml': X +`<w:hdr ${W_NS}><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="right"/></w:pPr>${hdrRun('<w:t xml:space="preserve">แบบ วยส. ๑๒</w:t>')}</w:p></w:hdr>`,
     'word/media/garuda.png': Uint8Array.from(atob(GARUDA_B64), c => c.charCodeAt(0))
   };
