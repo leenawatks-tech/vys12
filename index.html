@@ -119,6 +119,7 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
 .opt{display:flex;gap:12px;align-items:flex-start;border:2px solid var(--line);border-radius:16px;padding:10px 16px;margin-bottom:10px;cursor:pointer;background:#fff}
 .opt:has(input:checked){border:3px solid var(--c, var(--accent));padding:9px 15px;font-weight:700}
 .opt input{margin-top:6px}
+.opt .onote{display:block;font-weight:400;font-size:17px;color:var(--muted, #52606D);margin-top:2px}
 .card .btn.line{color:var(--c);border-color:var(--c);background:#fff}
 .card .btn.line:hover{background:var(--c);color:#fff}
 /* เลื่อนแล้วการ์ดค่อยๆ ชัดขึ้น (blur in) — ผูกกับการเลื่อนโดยตรง ไม่มี JS; เบราว์เซอร์ที่ไม่รองรับแสดงปกติ */
@@ -408,6 +409,7 @@ input[type=radio],input[type=checkbox]{width:24px;height:24px;flex:none;accent-c
     <div class="opts" id="courierMode" role="radiogroup" aria-label="ผู้นำส่งยาเสพติดของกลาง">
       <label class="opt"><input type="radio" name="courierMode" value="self" data-k="courier.mode"><span>๑. พนักงานสอบสวนส่งของกลางยาเสพติดเอง</span></label>
       <label class="opt"><input type="radio" name="courierMode" value="assign" data-k="courier.mode"><span>๒. พนักงานสอบสวนมอบหมายให้ข้าราชการตำรวจในสังกัดเดียวกันเป็นผู้นำส่งของกลางยาเสพติด</span></label>
+      <label class="opt"><input type="radio" name="courierMode" value="later" data-k="courier.mode"><span>๓. ระบุผู้นำส่งเองภายหลัง<span class="onote">จะเขียนชื่อผู้นำส่งด้วยลายมือเอง · ในเอกสารจะเว้นเป็นจุดไข่ปลาไว้ให้เขียน</span></span></label>
     </div>
     <div class="hint" id="courierHint">เลือกผู้นำส่งก่อน จึงจะพิมพ์หรือดาวน์โหลด วยส.๑๒ ได้</div>
     <div id="courierFields" style="margin-top:8px">
@@ -587,7 +589,7 @@ function defaultState() {
     place: '', accLabel: 'ผู้กล่าวหา', accusers: [newAccuser()], charges: [''],   // accLabel = คำในข้อ ๔ (ผู้กล่าวหา / ผู้จับหรือผู้ยึด)   // ข้อ ๕ มีได้หลายข้อกล่าวหา
     inv: { rank: '', name: '', pos: '' },
     facts: '', foundAt: '', drugs: [''], purpose: '',
-    courier: { mode: '', rank: '', name: '', pos: '', id: '' },   // mode: 'self' = พงส.ส่งเอง (ไม่มีข้อ ๑๑) / 'assign' = มอบหมายผู้นำส่ง
+    courier: { mode: '', rank: '', name: '', pos: '', id: '' },   // mode: 'self' = พงส.ส่งเอง / 'assign' = มอบหมายผู้นำส่ง / 'later' = ระบุเองภายหลัง (เว้นจุดไข่ปลา)
     signer: { rank: '', name: '', pos: '' }, contactPhone: '',
     v11: { size: 'A4', onA4: true },   // onA4 = พิมพ์ฉลากขนาดที่เลือกลงมุมซ้ายบนกระดาษ A4 (ผู้ใช้ขอ)                       // วยส.๑๑: ขนาดกระดาษ (ข้อ ๙/๑๐ ดึงจากรายการยาเสพติดของ วยส.๑๒ เสมอ)
     v11Date: { d: '', m: '', y: '' },            // วยส.๑๑ ข้อ ๑ วันที่ (ผู้ใช้เลือกเอง)
@@ -832,7 +834,8 @@ function updateCourier(fromUser) {
     Object.assign(c, { rank: state.inv.rank || '', name: state.inv.name || '', pos: state.inv.pos || '' });
     for (const k of ['rank', 'name', 'pos']) { const el = document.querySelector(`[data-k="courier.${k}"]`); if (el) el.value = c[k]; }
   }
-  $('#courierFields').style.display = m ? '' : 'none';
+  // ผู้ใช้กำหนด (2026-12-18): 'later' = ระบุผู้นำส่งเองภายหลัง (เขียนด้วยลายมือ) → ไม่ต้องกรอก เอกสารเว้นจุดไข่ปลา
+  $('#courierFields').style.display = m && m !== 'later' ? '' : 'none';
   $('#courierHint').style.display = m ? 'none' : '';
   if (m) $('#courierMode').classList.remove('err');
 }
@@ -984,12 +987,13 @@ function cleanRuns(runs) {             // กันช่องว่างซ�
   let prevSpace = false;
   for (const r of runs) {
     if (r.tab) { prevSpace = true; continue; }
-    if (r.lead || r.blank) { prevSpace = false; continue; }
+    if (r.lead || r.blank || r.br) { prevSpace = false; continue; }
     if (prevSpace) r.t = r.t.replace(/^ +/, '');
     if (r.t) prevSpace = / $/.test(r.t);
   }
-  return runs.filter(r => r.tab || r.lead || r.blank || r.t);
+  return runs.filter(r => r.tab || r.lead || r.blank || r.br || r.t);
 }
+const BR = { br: true };                               // ขึ้นบรรทัดใหม่ในย่อหน้าเดียวกัน (Word = <w:br/>)
 const LEAD = { lead: true };                           // เติมจุด .... ถึงสุดบรรทัด (Word = แท็บขวาแบบมีจุดนำ)
 // ผู้ใช้กำหนด (2026-12-15): ข้อความที่กรอกในข้อ ๑–๑๑ ไม่มีที่ว่างก่อนย่อหน้าเสมอ
 // → ตัดช่องว่าง/แท็บหน้าบรรทัด และไม่เอาบรรทัดว่าง (กด Enter ซ้ำ) มาเป็นย่อหน้าเปล่า
@@ -1099,7 +1103,20 @@ function buildDoc(s) {
   const selfSend = false;
   P([B('๑๐.๑'), TAB, R(s.purpose !== '' && PURPOSES[+s.purpose] ? PURPOSES[+s.purpose] : '')], Object.assign({ before: ITEM_GAP, keepNext: selfSend }, SUB));
 
-  if (!selfSend) P([B('๑๑. โดยมอบหมายให้'), R(' '), R(joinName(s.courier.rank, s.courier.name), { nb: true }), R(' '), B('ตำแหน่ง'), R(' ' + N(s.courier.pos) + ' '),
+  // ผู้ใช้กำหนด (2026-12-18): "ระบุผู้นำส่งเองภายหลัง" → เว้นจุดไข่ปลาให้เขียนด้วยลายมือ
+  // บรรทัด ๑: โดยมอบหมายให้ ...... ตำแหน่ง ......(ถึงขอบขวา)  บรรทัด ๒: เลขบัตรประจำตัวประชาชน ...... เป็นผู้นำส่งยาเสพติดของกลาง
+  // ใช้แท็บมีจุดนำ (Word) / ช่องจุดกว้างคงที่ (บนจอ) ตำแหน่งวัดจากขอบซ้ายของเนื้อความ
+  if (s.courier.mode === 'later') {
+    const TW = 11906 - 1417 - 850;                 // ความกว้างเนื้อความ
+    const l1 = [B('๑๑. โดยมอบหมายให้ ')], pl = [B(' ตำแหน่ง ')];
+    const x1 = ITEM.indL - ITEM.hang + runsWidthTw(l1);
+    const e1 = x1 + Math.round((TW - x1 - runsWidthTw(pl)) * 0.55);
+    const l2 = [B('เลขบัตรประจำตัวประชาชน ')], tail = [R(' เป็นผู้นำส่งยาเสพติดของกลาง')];
+    const x2 = ITEM.indL + runsWidthTw(l2);
+    const e2 = Math.min(x2 + 3400, TW - runsWidthTw(tail) - 120);
+    P([...l1, { t: '', blank: e1 - x1, e: e1 }, ...pl, LEAD, BR, ...l2, { t: '', blank: e2 - x2, e: e2 }, ...tail],
+      Object.assign({ keepNext: true, jc: 'left', leadAt: TW }, ITEM));
+  } else if (!selfSend) P([B('๑๑. โดยมอบหมายให้'), R(' '), R(joinName(s.courier.rank, s.courier.name), { nb: true }), R(' '), B('ตำแหน่ง'), R(' ' + N(s.courier.pos) + ' '),
     B('เลขบัตรประจำตัวประชาชน'), R(' '), R(N(s.courier.id), { nb: true }), R(' '),   // nb = เลขบัตรห้ามตัดข้ามบรรทัด
     R('เป็นผู้นำส่งยาเสพติดของกลาง')],
     Object.assign({ keepNext: true }, ITEM));      // ไม่ให้ส่วนลงชื่อขึ้นหน้าใหม่อยู่ลำพัง
@@ -1381,6 +1398,7 @@ const V13_COMMITTEE = [            // กรรมการตามต้นแ
   ['ร.ต.ท.', 'สมัย ตะนะสอน', 'กรรมการตรวจรับ/พยาน']];
 function v13Courier(s) {           // ผู้นำส่ง: มอบหมาย = ข้อ ๑๑, พงส.ส่งเอง = ข้อ ๖
   const m = s.courier.mode;
+  if (m === 'later') return { full: '', rank: '', name: '', pos: '', id: '' };   // ระบุเองภายหลัง: เว้นจุดไข่ปลาทุกช่องของผู้นำส่ง
   // full = ยศ+ชื่อ (บรรทัดผู้นำส่งด้านบน), rank/name แยกกัน (ช่องลงชื่อ: ยศแทนคำว่า "ลงชื่อ", ในวงเล็บเฉพาะชื่อ)
   // ทั้งสองแบบใช้ช่องผู้นำส่ง (ข้อ ๑๑) · ส่งเองแต่ยังไม่กรอกชื่อ → ใช้ข้อมูลพนักงานสอบสวน
   const c = s.courier, useC = m === 'assign' || (m === 'self' && (c.name || c.rank));
@@ -1571,6 +1589,7 @@ function paraEl(bl) {
   }
   for (const r of bl.runs) {
     if (r.tab) { target = p; continue; }
+    if (r.br) { target.append(document.createElement('br')); continue; }
     if (r.lead) {                                // ความกว้างจริงตั้งใน fillLeaders() หลังจัดหน้าแล้ว
       if (r.wrap) target.append(document.createElement('br'));   // จุดนำขึ้นบรรทัดใหม่ (ตรงกับ <w:br/> ใน Word)
       const l = document.createElement('span'); l.className = 'lead'; l.textContent = DOTS; l.__run = r;
@@ -1800,6 +1819,7 @@ const FONT = '<w:rFonts w:ascii="TH Sarabun New" w:hAnsi="TH Sarabun New" w:east
 const xesc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function runXml(r, sp, psz) {
+  if (r.br) return '<w:r><w:br/></w:r>';
   // แท็บธรรมดา: ถ้าย่อหน้ากำหนดขนาดอักษร ให้แท็บใช้ขนาดเดียวกัน (ไม่งั้น Word ใช้ 16 pt ทำให้บรรทัดสูงเกินในฉลาก 14 pt)
   if (r.tab) return psz ? `<w:r><w:rPr>${FONT}<w:sz w:val="${psz}"/><w:szCs w:val="${psz}"/></w:rPr><w:tab/></w:r>` : '<w:r><w:tab/></w:r>';
   const sz = r.sz || psz || 32;
